@@ -59,7 +59,7 @@ def load_local_env():
                "JARVIS_FAST_MODEL", "JARVIS_RESEARCH_MODEL",
                "JARVIS_WHISPER_MODEL", "JARVIS_WHISPER_DEVICE",
                "JARVIS_WHISPER_COMPUTE", "FISH_TTS_MODEL", "FISH_TTS_VOICE_ID",
-               "JARVIS_LANGUAGE"}
+               "JARVIS_LANGUAGE", "JARVIS_OLLAMA_TIMEOUT", "JARVIS_OLLAMA_KEEP_ALIVE"}
     for line in env_file.read_text().splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
@@ -76,6 +76,10 @@ OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 SEARXNG_URL = os.getenv("SEARXNG_URL", "http://127.0.0.1:8080").rstrip("/")
 OLLAMA_FAST_MODEL = os.getenv("JARVIS_FAST_MODEL", "qwen3:0.6b")
 OLLAMA_RESEARCH_MODEL = os.getenv("JARVIS_RESEARCH_MODEL", "qwen3.5:4b")
+# Timeout de /api/chat hacia Ollama (segundos). Antes 120; la investigación web lo sobrepasaba.
+OLLAMA_TIMEOUT = float(os.getenv("JARVIS_OLLAMA_TIMEOUT", "240"))
+# keep_alive para que Ollama no descargue el modelo entre peticiones (antes "5m").
+OLLAMA_KEEP_ALIVE = os.getenv("JARVIS_OLLAMA_KEEP_ALIVE", "30m")
 FISH_TTS_MODEL = os.getenv("FISH_TTS_MODEL", "s2.1-pro-free")
 FISH_TTS_VOICE_ID = os.getenv("FISH_TTS_VOICE_ID", "ae74d1059517440aa6e5d2d50598d179")
 SYSTEM_PROMPT = """Eres Jarvis, un asistente personal general. Responde en español claro y natural y adapta la respuesta a lo que la persona pidió.
@@ -202,13 +206,13 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 latest_question = latest_user
                 if not latest_question:
                     raise ValueError("Escribe una pregunta antes de activar la búsqueda web.")
-                query = urllib.parse.urlencode({"q": latest_question[:600], "format": "json", "language": "es"})
+                query = urllib.parse.urlencode({"q": latest_question[:400], "format": "json", "language": "es"})
                 search_request = urllib.request.Request(
                     SEARXNG_URL + "/search?" + query,
                     headers={"Accept": "application/json"},
                 )
                 try:
-                    with urllib.request.urlopen(search_request, timeout=12) as response:
+                    with urllib.request.urlopen(search_request, timeout=8) as response:
                         search_data = json.loads(response.read())
                 except urllib.error.HTTPError as exc:
                     print(f"SearXNG respondió HTTP {exc.code}", flush=True)
@@ -223,7 +227,7 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                         return
                     search_data = {"results": []}
                 excerpts = []
-                for result in search_data.get("results", [])[:5]:
+                for result in search_data.get("results", [])[:4]:
                     url = result.get("url", "")
                     title = result.get("title") or url
                     snippet = result.get("content", "")
@@ -232,7 +236,7 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                     source = {"title": title[:180], "url": url}
                     if source not in sources:
                         sources.append(source)
-                    excerpts.append(f"[{sources.index(source) + 1}] {title}\nURL: {url}\n{snippet[:1400]}")
+                    excerpts.append(f"[{sources.index(source) + 1}] {title}\nURL: {url}\n{snippet[:1200]}")
                 if excerpts:
                     messages[0]["content"] += (
                         "\n\nUsa los siguientes fragmentos web para responder a la última pregunta. "
@@ -247,12 +251,12 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 data=json.dumps({"model": model, "messages": messages,
                                  "think": False,
                                  "options": {"num_ctx": 4096,
-                                             "num_predict": 2200 if document_mode else (1400 if document_request else (768 if research_mode else 384))},
-                                 "stream": False, "keep_alive": "5m"}).encode(),
+                                             "num_predict": 2200 if document_mode else (1200 if document_request else (640 if research_mode else 384))},
+                                 "stream": False, "keep_alive": OLLAMA_KEEP_ALIVE}).encode(),
                 headers={"Content-Type": "application/json"},
                 method="POST",
             )
-            with urllib.request.urlopen(request, timeout=120) as response:
+            with urllib.request.urlopen(request, timeout=OLLAMA_TIMEOUT) as response:
                 result = json.loads(response.read())
             answer = result.get("message", {}).get("content", "").strip()
             if not answer:
@@ -266,11 +270,11 @@ class JarvisHandler(SimpleHTTPRequestHandler):
             self.send_json(502, {"error": f"Ollama no pudo responder. Comprueba que el modelo {model} esté descargado; en Konsole puedes ejecutar: ollama pull {model}"})
         except TimeoutError as exc:
             print(f"Ollama tardó demasiado en responder: {exc}", flush=True)
-            self.send_json(504, {"error": "Ollama tardó más de 120 segundos. Prueba con el modelo qwen3:0.6b para una respuesta más rápida o vuelve a intentarlo cuando termine de cargar."})
+            self.send_json(504, {"error": f"Ollama tardó más de {OLLAMA_TIMEOUT:g} segundos. Sube JARVIS_OLLAMA_TIMEOUT, prueba con un modelo más rápido (p. ej. {OLLAMA_FAST_MODEL}), desactiva Modo investigación, o vuelve a intentarlo cuando termine de cargar."})
         except urllib.error.URLError as exc:
             if isinstance(exc.reason, TimeoutError):
                 print(f"Ollama tardó demasiado en responder: {exc.reason}", flush=True)
-                self.send_json(504, {"error": "Ollama tardó más de 120 segundos. Prueba con el modelo qwen3:0.6b para una respuesta más rápida o vuelve a intentarlo cuando termine de cargar."})
+                self.send_json(504, {"error": f"Ollama tardó más de {OLLAMA_TIMEOUT:g} segundos. Sube JARVIS_OLLAMA_TIMEOUT, prueba con un modelo más rápido (p. ej. {OLLAMA_FAST_MODEL}), desactiva Modo investigación, o vuelve a intentarlo cuando termine de cargar."})
             else:
                 print(f"No se pudo conectar con Ollama: {exc}", flush=True)
                 self.send_json(502, {"error": "No pude conectar con Ollama. Abre Ollama y vuelve a intentarlo."})
