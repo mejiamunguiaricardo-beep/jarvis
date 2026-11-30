@@ -97,3 +97,36 @@ body{background:radial-gradient(ellipse at 50% 42%,#0a1620 0,#070d13 48%,#04070b
 @keyframes eyePulse{0%,100%{opacity:.55;transform:scale(.985)}50%{opacity:1;transform:scale(1.015)}}
 @keyframes eyeScan{0%{transform:translateY(-72%)}100%{transform:translateY(72%)}}
 /* "OJO DE DIOS" honrado sin marca protegida */
+
+/* ============ MOVIMIENTO sci-fi + EDM (como vídeos de música electrónica) ============
+   CSS-only; no requiere análisis de audio; respeta prefers-reduced-motion.
+   Se combina con la animación canvas existente (main.js animateCore + requestAnimationFrame). */
+@keyframes edmEnter{0%{opacity:0;transform:scale(.72) rotate(-10deg);filter:blur(10px) brightness(1.6)}100%{opacity:1;transform:scale(1) rotate(0);filter:blur(0) brightness(1)}}
+@keyframes edmBeat{0%,100%{transform:scale(1)}12%{transform:scale(1.028)}28%{transform:scale(.985)}46%{transform:scale(1.015)}62%{transform:scale(.993)}80%{transform:scale(1.006)}}
+@keyframes edmGlow{0%,100%{box-shadow:0 0 22px #55d9f1c4,0 0 70px #1daed855,inset 0 0 28px #c8f8ff88}50%{box-shadow:0 0 42px #55d9f1ee,0 0 130px #1daed888,inset 0 0 38px #c8f8ffb0}}
+@keyframes edmHue{0%,100%{filter:hue-rotate(0deg) saturate(1.12) brightness(1)}50%{filter:hue-rotate(10deg) saturate(1.28) brightness(1.05)}}
+@keyframes edmStrobe{0%,100%{opacity:1}50%{opacity:.72}}
+/* al abrir/cargar */
+.core{animation:edmEnter .95s cubic-bezier(.2,.8,.2,1) both, edmBeat .5s ease-in-out infinite, edmHue 6s ease-in-out infinite}
+.core-center{animation:edmGlow 1s ease-in-out infinite}
+.core::before{animation-duration:18s}
+/* reacción por estado (no se rompe) */
+.listening .core{animation-duration:.95s,.34s,6s}
+.listening .core-center{animation-duration:.55s}
+.speaking .core{animation-duration:.95s,.28s,6s}
+.active .core{animation-duration:.95s,.42s,6s}
+/* strobe sutil en anillos de fondo, no en el ojo */
+.stage::before{animation:edmStrobe 3.2s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){
+  .core,.core::before,.core::after,.core-center,.core-vignette,.stage::before{animation:none!important}
+  .core{animation:none!important;opacity:1;transform:none;filter:none}
+}
+
+/* Corrección de selectores: .listening/.speaking/.active van EN #core, no en un padre */
+.listening::before{animation-duration:9s}
+.listening::after{border-color:#55eed366;box-shadow:0 0 0 1px #3bffe522,inset 0 0 30px #3bffe522}
+.listening.core{animation-duration:.95s,.34s,6s}
+.listening .core-center{animation-duration:.55s}
+.speaking.core{animation-duration:.95s,.28s,6s}
+.speaking::before{animation-duration:6s}
+.active.core{animation-duration:.95s,.42s,6s}
