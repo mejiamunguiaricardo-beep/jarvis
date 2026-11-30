@@ -1,0 +1,10 @@
+.env
+.venv/
+web/node_modules/
+web/dist/
+__pycache__/
+*.py[cod]
+.jarvis-web.log
+.ollama-web.log
+.jarvis-profile.json
+.jarvis-profile.tmp

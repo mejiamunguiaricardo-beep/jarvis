@@ -1,0 +1,5 @@
+numpy
+sounddevice
+faster-whisper
+# PyAV 19 changed av.open; pin for compatibility with released Faster-Whisper.
+av<19

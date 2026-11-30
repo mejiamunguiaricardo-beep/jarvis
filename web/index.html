@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#070d13" />
+    <title>Jarvis · Asistente local</title>
+    <link rel="stylesheet" href="/src/style.css?v=6" />
+    <script src="/main.js?v=6" defer></script>
+  </head>
+  <body>
+    <div class="dashboard">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Jarvis, inicio">
+          <span class="brand-mark">J</span>
+          <span class="brand-copy"><small>ASISTENTE PERSONAL</small><strong>J.A.R.V.I.S</strong></span>
+        </a>
+        <div class="clock-box"><span class="clock-glyph">◷</span><span id="clock">--:--</span><i></i><span>INTERFAZ LOCAL</span></div>
+        <div class="top-status"><span id="top-status-light" class="status-light"></span><span id="top-status-label">OLLAMA</span><span class="status-divider"></span><span id="top-status-detail">EN ESTE DISPOSITIVO</span></div>
+      </header>
+
+      <main class="workspace">
+        <aside class="sidebar">
+          <p class="section-label">CENTRO DE CONTROL</p>
+          <section class="side-card system-card">
+            <div class="side-card-heading"><span class="panel-icon">⌘</span><h2>Sistema</h2><span class="live-pill"><i></i> <span id="system-state">LISTO</span></span></div>
+            <div class="system-row"><span>Motor de lenguaje</span><strong>Ollama local</strong></div>
+            <div class="model-info"><span>RÁPIDO</span><b id="fast-model">qwen3:0.6b</b></div>
+            <div class="model-info"><span>INVESTIGACIÓN</span><b id="research-model">qwen3.5:4b</b></div>
+            <div class="privacy-note"><span>◇</span><p>Conversación y perfil permanecen en esta laptop.</p></div>
+          </section>
+
+          <p class="section-label section-gap">HERRAMIENTAS</p>
+          <label class="tool-card research-toggle">
+            <span class="tool-icon">⌕</span>
+            <span class="toggle-copy"><strong>Investigación web</strong><small>SearXNG + modelo 4B</small></span>
+            <input id="research-mode" type="checkbox" aria-label="Activar modo investigación" />
+            <span class="toggle-track" aria-hidden="true"><span></span></span>
+          </label>
+          <label class="tool-card research-toggle document-toggle">
+            <span class="tool-icon">▤</span>
+            <span class="toggle-copy"><strong>Crear documento</strong><small>Investiga y guarda en Word</small></span>
+            <input id="document-mode" type="checkbox" aria-label="Activar modo de creación de documentos" />
+            <span class="toggle-track" aria-hidden="true"><span></span></span>
+          </label>
+
+          <details class="side-card profile-panel">
+            <summary><span class="tool-icon">◎</span><span><strong>Mi perfil</strong><small>Memoria guardada localmente</small></span><span class="chevron">⌄</span></summary>
+            <form id="profile-form">
+              <label for="profile-name">Cómo quieres que te llame</label>
+              <input id="profile-name" name="name" maxlength="80" autocomplete="name" />
+              <label for="profile-studies">Qué estudias</label>
+              <input id="profile-studies" name="studies" maxlength="160" placeholder="Ej. Ingeniería en software" />
+              <label for="profile-semester">Semestre o nivel</label>
+              <input id="profile-semester" name="semester" maxlength="80" placeholder="Ej. segundo semestre" />
+              <label for="profile-languages">Lenguajes o temas</label>
+              <input id="profile-languages" name="languages" maxlength="200" placeholder="Ej. Python, estructuras de datos" />
+              <label for="profile-goals">Tus objetivos</label>
+              <textarea id="profile-goals" name="goals" maxlength="500" rows="2" placeholder="Ej. crear aplicaciones"></textarea>
+              <label for="profile-preferences">Cómo prefieres que te explique</label>
+              <textarea id="profile-preferences" name="preferences" maxlength="500" rows="2" placeholder="Ej. paso a paso y con ejemplos"></textarea>
+              <button class="mini-button" type="submit">Guardar perfil</button>
+              <small id="profile-status" aria-live="polite">Tú eliges qué guardar.</small>
+            </form>
+          </details>
+
+          <details class="side-card whatsapp-panel">
+            <summary><span class="tool-icon">↗</span><span><strong>WhatsApp</strong><small>Preparar mensaje para revisar</small></span><span class="chevron">⌄</span></summary>
+            <form id="whatsapp-form">
+              <label for="wa-phone">Teléfono con código de país</label>
+              <input id="wa-phone" inputmode="tel" autocomplete="tel" placeholder="+52 55 1234 5678" required />
+              <label for="wa-message">Mensaje</label>
+              <textarea id="wa-message" rows="3" placeholder="Escribe el mensaje" required></textarea>
+              <button class="mini-button" type="submit">Abrir chat en WhatsApp</button>
+              <small>Revisa y envía el texto desde WhatsApp.</small>
+            </form>
+          </details>
+          <div class="sidebar-foot"><span class="lock-icon">◇</span> SESIÓN PRIVADA · SOLO LOCAL</div>
+        </aside>
+
+        <section class="stage" aria-label="Interfaz de Jarvis">
+          <div class="stage-overline"><span></span> INTERFAZ HOLOGRÁFICA <span></span></div>
+          <section id="core" class="core" aria-label="Núcleo animado de Jarvis">
+            <canvas id="core-canvas" aria-hidden="true"></canvas>
+            <div class="core-vignette"></div>
+            <div class="core-center"><span>J</span><i></i></div>
+            <div class="core-coordinates coordinate-left">A.I. <b>01</b></div>
+            <div class="core-coordinates coordinate-right">CORE <b>ONLINE</b></div>
+          </section>
+          <div class="stage-brand"><h1>J.A.R.V.I.S</h1><p>JUST A RATHER VERY INTELLIGENT SYSTEM</p></div>
+          <div class="state-badge"><i></i><span id="state">LISTO</span></div>
+          <p class="hint">Estoy listo. Habla o escribe para comenzar.</p>
+          <p id="error" class="error" role="alert" hidden></p>
+          <div class="controls">
+            <button id="talk" class="control-button mic-control" aria-label="Hablar"><span class="control-glyph">◖</span><span class="control-caption">VOZ</span></button>
+            <button id="voice" class="control-button voice-control" aria-label="Silenciar voz"><span class="control-glyph">◖))</span><span class="control-caption">AUDIO ACTIVO</span></button>
+          </div>
+          <div class="stage-foot"><span>ASISTENTE PERSONAL</span><span class="stage-foot-line"></span><span>APRENDER · CREAR · EXPLORAR</span></div>
+        </section>
+
+        <section class="transcript" aria-label="Conversación con Jarvis">
+          <div class="transcript-title">
+            <div class="conversation-heading"><span class="conversation-symbol">✦</span><span><strong>Conversación</strong><small>CANAL SEGURO</small></span></div>
+            <div class="conversation-tools"><button id="clear-chat" type="button">Limpiar</button><span class="message-counter"><i></i><span id="message-count">Aún vacía</span></span></div>
+          </div>
+          <div class="conversation-body">
+            <ul id="messages" hidden></ul>
+            <p id="empty" class="empty"><span class="empty-orb">✦</span><strong>Canal listo</strong><span>Tu conversación aparecerá aquí.</span></p>
+            <div id="messages-end"></div>
+          </div>
+          <form id="composer" class="composer">
+            <span class="composer-mark" aria-hidden="true">›</span>
+            <input id="draft" placeholder="Escribe un mensaje…" aria-label="Escribe tu mensaje" autocomplete="off" />
+            <button id="send" type="submit" disabled aria-label="Enviar mensaje">↑</button>
+          </form>
+          <div class="composer-hint"><span>↵</span> ENTER PARA ENVIAR <span class="composer-hint-right">OLLAMA · LOCAL</span></div>
+        </section>
+      </main>
+      <footer class="global-foot"><span>JARVIS UI <b>01.0</b></span><span>HECHO PARA APRENDER Y CREAR</span><span>● SISTEMA DISPONIBLE</span></footer>
+    </div>
+  </body>
+</html>

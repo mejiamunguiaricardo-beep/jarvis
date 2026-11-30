@@ -1,0 +1,94 @@
+# Jarvis · Nivel 1
+
+Asistente de voz con push-to-talk y proveedores intercambiables. El audio y el STT corren localmente; el LLM usa Ollama en `localhost`. Las grabaciones solo viven en memoria y no se guardan en disco.
+
+## Preparación (Linux)
+
+Requiere Python 3.10 o posterior, un micrófono y [Ollama](https://ollama.com/) instalado. Instala el modelo conversacional y las dependencias:
+
+```bash
+cd ~/Descargas/jarvis
+ollama pull llama3.2:3b
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+Si `sounddevice` no encuentra PortAudio, instala el paquete de audio de tu distribución. Para voz sintetizada instala `espeak-ng`; alternativamente, configura Piper y `PIPER_VOICE` apuntando a un modelo `.onnx`.
+
+## Ejecutar
+
+```bash
+python run_jarvis.py
+```
+
+Pulsa Enter, habla y pulsa Enter otra vez. Di “salir” para cerrar. En la primera interacción Faster-Whisper descarga el modelo `base`.
+
+## Configuración opcional
+
+| Variable | Valor inicial | Uso |
+|---|---|---|
+| `JARVIS_FAST_MODEL` | `qwen3:0.6b` | Modelo rápido para modo normal |
+| `JARVIS_RESEARCH_MODEL` | `qwen3.5:4b` | Modelo de más capacidad para investigación |
+| `SEARXNG_URL` | `http://127.0.0.1:8080` | URL de SearXNG para búsquedas web en modo investigación |
+| `OLLAMA_URL` | `http://localhost:11434` | URL del servidor Ollama |
+| `JARVIS_WHISPER_MODEL` | `base` | Modelo Faster-Whisper (`tiny`, `base`, `small`, etc.) |
+| `JARVIS_WHISPER_DEVICE` | `cpu` | `cpu` o `cuda` si está disponible |
+| `JARVIS_WHISPER_COMPUTE` | `int8` | Tipo de cómputo |
+| `JARVIS_AUDIO_DEVICE` | dispositivo predeterminado | Índice/nombre de entrada de PortAudio |
+| `JARVIS_MAX_RECORD_SECONDS` | `20` | Límite de cada captura |
+| `JARVIS_TTS` | `auto` | `auto`, `espeak`, `piper` o `off` |
+| `JARVIS_TTS_VOICE` | `es` | Voz de espeak-ng (por ejemplo `es`, `es+f3`, `es+f5`) |
+| `PIPER_VOICE` | vacío | Ruta al modelo de voz Piper `.onnx` |
+
+## Estructura
+
+- `jarvis/audio.py`: captura push-to-talk.
+- `jarvis/stt.py`: reconocimiento Faster-Whisper.
+- `jarvis/llm.py`: conversación Ollama y contexto de sesión acotado.
+- `jarvis/tts.py`: Piper/espeak.
+- `jarvis/config.py`: configuración por entorno.
+- `jarvis/app.py`: flujo, manejo de errores y tiempos por etapa.
+
+La primera versión local no instala wake word, tools, memoria persistente, cámara ni agentes: se añaden cuando voz→STT→LLM→TTS funcione de forma estable.
+
+## Interfaz web local con Ollama
+
+La página de Jarvis usa Ollama en `localhost` para responder y Faster-Whisper para transcribir el micrófono. La voz de salida usa Fish Audio TTS con la voz configurada por `FISH_TTS_VOICE_ID` en `run_web.py`; el texto de las respuestas se envía a Fish Audio para generar el audio y puede consumir créditos. El micrófono y el modelo Ollama siguen siendo locales. La página se sirve como HTML y JavaScript, sin compilación ni instalación de Node.js.
+
+La clave de Fish Audio se guarda como `FISH_API_KEY=...` en `.env`, dentro de la carpeta del proyecto. Nunca la pongas en el frontend ni la compartas. Si no existe `.env`, crea el archivo con esa línea y tu clave privada.
+
+Abre Jarvis con `~/Descargas/jarvis/abrir_jarvis.sh`. La página está en `http://127.0.0.1:8014`. El modo normal usa el modelo configurado en `JARVIS_FAST_MODEL` y el modo investigación usa `JARVIS_RESEARCH_MODEL`; ambos deben estar descargados en Ollama. En investigación, Jarvis busca la pregunta más reciente en la instancia local de SearXNG configurada en `SEARXNG_URL` y muestra los enlaces de las fuentes. El perfil personal se guarda en `.jarvis-profile.json` y se añade al contexto de Ollama; la conversación sigue siendo temporal. El micrófono y los modelos se procesan localmente; SearXNG consulta motores de búsqueda externos. La sección de WhatsApp abre un chat oficial `wa.me` con el mensaje prellenado para que el usuario lo revise y lo envíe manualmente.
+
+### Crear documentos Word
+
+Activa **Crear documento** para usar el modelo de investigación, consultar SearXNG y generar un informe con portada, secciones, tabla cuando sea útil y referencias. Cuando termina, Jarvis guarda un `.docx` en `~/Descargas`; si el nombre ya existe, crea otro sin reemplazarlo. El interruptor usa búsqueda web automáticamente. Si la búsqueda no responde, Jarvis deja claro que el texto no tiene fuentes verificables.
+
+Las respuestas usan Markdown seguro en la interfaz: se renderizan títulos, listas, tablas, código y enlaces. Cada respuesta de Jarvis permite copiar el texto o guardarlo manualmente como Word. El botón **Limpiar** elimina solo la conversación de la pestaña actual.
+
+### Verificación de la interfaz
+
+El servidor usa los archivos estáticos `web/index.html` y `web/main.js`. Para revisar su sintaxis, sin construir una interfaz distinta, ejecuta:
+
+```bash
+cd ~/Descargas/jarvis/web
+npm run build
+```
+
+### Búsqueda web local con SearXNG (CachyOS/Arch)
+
+Instala Podman y el proveedor Compose:
+
+```bash
+sudo pacman -S podman podman-compose
+```
+
+Genera el secreto de la instancia y levanta SearXNG:
+
+```bash
+cd ~/Descargas/jarvis/searxng
+printf 'SEARXNG_SECRET=%s\n' "$(openssl rand -hex 32)" > .env
+podman-compose up -d
+```
+
+Comprueba que la instancia responda en `http://127.0.0.1:8080`. Después abre Jarvis, activa **Modo investigación** y pregunta algo. El archivo `settings.yml` de esta carpeta ya habilita el formato JSON que usa Jarvis. Cuando Podman Compose y el `.env` existan, el lanzador intentará iniciar SearXNG automáticamente.
