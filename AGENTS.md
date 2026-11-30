@@ -27,10 +27,10 @@
 
 ## `web/` — quirks
 
-- Se sirve **`index.html` + `main.js`** (`/main.js?v=6`, defer), sin compilación; **no `web/dist`**; JS real `web/main.js`, no `web/src`. 
-- **Scaffolding Vite+React+TS no conectado:** `web/src/{main.tsx,style.css}`, `vite.config.ts`, `tsconfig.json` (strict, noEmit, `include:src`, no `tsc`), `package.json` (`jarvis-fish-audio-ui`, react/vite/typescript, `@fishaudio/*`, `node_modules`,`dist`,`package-lock`). 
+- Se sirve **`index.html` + `main.js`** (`/main.js?v=6`, defer) + `web/src/style.css` (`/src/style.css?v=7`), sin compilación; **no `web/dist`**; JS real `web/main.js`. 
+- **Scaffolding Vite/React/TS eliminado** (basura no usada): sin `web/src/main.tsx`, `web/vite.config.ts`, `web/tsconfig.json`, `web/dist`, `web/node_modules`, `web/package-lock.json`; `web/package.json` (`jarvis-web`) solo `npm run check`/`build`=`node --check main.js`, sin deps. `web/src/style.css` **sí** se usa. 
 - **`npm run build` NO Vite:** `check`=`node --check main.js`, `build`=`npm run check`. No `tsc`, tests. (README `cd web && npm run build`.) 
-- `web/vite.config.ts` proxy `/api`→**`http://127.0.0.1:8014`** (corregido; servidor real 8014); Vite dev no es flujo soportado. 
+- Vite dev no es flujo soportado; no hay `web/vite.config.ts`. 
 
 ## Config / secretos
 
