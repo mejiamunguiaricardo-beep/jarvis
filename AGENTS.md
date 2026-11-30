@@ -3,7 +3,7 @@
 ## Qué es
 
 - **Jarvis · Nivel 1**: asistente de voz **local-first** en Python (`~/Descargas/jarvis`, `README.md`). Español. Audio + STT locales; LLM vía **Ollama** en localhost; grabaciones en memoria (CLI) / temporales `ffmpeg` borradas (web). **Web TTS NO es local:** `POST /api/speak` usa **Fish Audio** (consume créditos).
-- **Repositorio git propio** (`.git`, rama `main`, remote `origin` → `https://github.com/mejiamunguiaricardo-beep/jarvis`, privado). No es paquete instalable; no `pyproject.toml`/`setup.py`; **no lint**. **Sí hay tests** (`tests/`, `unittest`) y **CI** (`.github/workflows/ci.yml`).
+- **Repositorio git propio** (`.git`, rama `main`, remote `origin` → `https://github.com/mejiamunguiaricardo-beep/jarvis`, público). No es paquete instalable; no `pyproject.toml`/`setup.py`; **no lint**. **Sí hay tests** (`tests/`, `unittest`) y **CI** (`.github/workflows/ci.yml`).
 - **Verificación**: `python -m compileall -q jarvis run_web.py run_jarvis.py`, `node --check web/main.js`, `python -m unittest discover -s tests -v`, `npm run build` en `web/`, `python run_jarvis.py`, `python run_web.py`, `GET /api/health`. (CI ejecuta los 3 primeros.)
 
 ## Entrypoints
