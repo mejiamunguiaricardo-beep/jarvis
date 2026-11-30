@@ -14,3 +14,4 @@ __pycache__/
 searxng/.env
 .directory
 *.tmp
+!searxng/.env.example

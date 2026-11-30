@@ -4,6 +4,8 @@ Asistente de voz con push-to-talk y proveedores intercambiables. El audio y el S
 
 ## Preparación (Linux)
 
+**Guía completa de instalación (Linux + Windows + WSL2 + VS Code): [`INSTALL.md`](INSTALL.md).**
+
 Requiere Python 3.10 o posterior, un micrófono y [Ollama](https://ollama.com/) instalado. Instala el modelo conversacional y las dependencias:
 
 ```bash
