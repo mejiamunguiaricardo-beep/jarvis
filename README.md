@@ -54,7 +54,7 @@ La primera versión local no instala wake word, tools, memoria persistente, cám
 
 ## Interfaz web local con Ollama
 
-La página de Jarvis usa Ollama en `localhost` para responder y Faster-Whisper para transcribir el micrófono. La voz de salida usa Fish Audio TTS con la voz configurada por `FISH_TTS_VOICE_ID` en `run_web.py`; el texto de las respuestas se envía a Fish Audio para generar el audio y puede consumir créditos. El micrófono y el modelo Ollama siguen siendo locales. La página se sirve como HTML y JavaScript, sin compilación ni instalación de Node.js.
+La página de Jarvis usa Ollama en `localhost` para responder y Faster-Whisper para transcribir el micrófono. La voz de salida usa Fish Audio TTS con la voz configurada por `FISH_TTS_VOICE_ID` (variable de entorno o `.env`, con el valor por defecto definido en `run_web.py`); el texto de las respuestas se envía a Fish Audio para generar el audio y puede consumir créditos. El micrófono y el modelo Ollama siguen siendo locales. La página se sirve como HTML y JavaScript, sin compilación ni instalación de Node.js.
 
 La clave de Fish Audio se guarda como `FISH_API_KEY=...` en `.env`, dentro de la carpeta del proyecto. Nunca la pongas en el frontend ni la compartas. Si no existe `.env`, crea el archivo con esa línea y tu clave privada.
 

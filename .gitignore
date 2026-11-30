@@ -1,10 +1,16 @@
 .env
+.env.*
+!.env.example
 .venv/
 web/node_modules/
 web/dist/
+web/.vite-temp/
 __pycache__/
 *.py[cod]
 .jarvis-web.log
 .ollama-web.log
 .jarvis-profile.json
 .jarvis-profile.tmp
+searxng/.env
+.directory
+*.tmp

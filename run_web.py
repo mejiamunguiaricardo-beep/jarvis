@@ -58,7 +58,8 @@ def load_local_env():
     allowed = {"FISH_API_KEY", "SEARXNG_URL", "OLLAMA_URL", "OLLAMA_MODEL",
                "JARVIS_FAST_MODEL", "JARVIS_RESEARCH_MODEL",
                "JARVIS_WHISPER_MODEL", "JARVIS_WHISPER_DEVICE",
-               "JARVIS_WHISPER_COMPUTE", "FISH_TTS_MODEL"}
+               "JARVIS_WHISPER_COMPUTE", "FISH_TTS_MODEL", "FISH_TTS_VOICE_ID",
+               "JARVIS_LANGUAGE"}
     for line in env_file.read_text().splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
@@ -76,7 +77,7 @@ SEARXNG_URL = os.getenv("SEARXNG_URL", "http://127.0.0.1:8080").rstrip("/")
 OLLAMA_FAST_MODEL = os.getenv("JARVIS_FAST_MODEL", "qwen3:0.6b")
 OLLAMA_RESEARCH_MODEL = os.getenv("JARVIS_RESEARCH_MODEL", "qwen3.5:4b")
 FISH_TTS_MODEL = os.getenv("FISH_TTS_MODEL", "s2.1-pro-free")
-FISH_TTS_VOICE_ID = "ae74d1059517440aa6e5d2d50598d179"
+FISH_TTS_VOICE_ID = os.getenv("FISH_TTS_VOICE_ID", "ae74d1059517440aa6e5d2d50598d179")
 SYSTEM_PROMPT = """Eres Jarvis, un asistente personal general. Responde en español claro y natural y adapta la respuesta a lo que la persona pidió.
 
 El perfil personal es contexto, no un límite: no supongas que toda consulta es sobre estudios o programación. La persona programa y también tiene otros intereses. Si pide ayuda para aprender programación, explica paso a paso y usa ejemplos; si pide otra cosa, responde a esa petición sin forzar una conexión con programación.
@@ -95,7 +96,7 @@ stt = FasterWhisperSTT(
     model_name=os.getenv("JARVIS_WHISPER_MODEL", "base"),
     device=os.getenv("JARVIS_WHISPER_DEVICE", "cpu"),
     compute_type=os.getenv("JARVIS_WHISPER_COMPUTE", "int8"),
-    language="es",
+    language=os.getenv("JARVIS_LANGUAGE", "es"),
 )
 stt_lock = threading.Lock()
 class JarvisHandler(SimpleHTTPRequestHandler):
