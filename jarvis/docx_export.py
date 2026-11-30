@@ -40,7 +40,8 @@ def _table(rows: list[list[str]]) -> str:
     column_count = max(len(row) for row in rows)
     width = max(1, 9360 // column_count)
     borders = '<w:tblBorders><w:top w:val="single" w:sz="5" w:color="B8C8D3"/><w:left w:val="single" w:sz="5" w:color="B8C8D3"/><w:bottom w:val="single" w:sz="5" w:color="B8C8D3"/><w:right w:val="single" w:sz="5" w:color="B8C8D3"/><w:insideH w:val="single" w:sz="4" w:color="D3DDE4"/><w:insideV w:val="single" w:sz="4" w:color="D3DDE4"/></w:tblBorders>'
-    xml = f'<w:tbl><w:tblPr><w:tblW w:w="9360" w:type="dxa"/><w:tblLayout w:type="fixed"/>{borders}<w:tblCellMar><w:top w:w="100" w:type="dxa"/><w:left w:w="120" w:type="dxa"/><w:bottom w:w="100" w:type="dxa"/><w:right w:w="120" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>{"".join(f"<w:gridCol w:w=\"{width}\"/>" for _ in range(column_count))}</w:tblGrid>'
+    grid_cols = "".join(f'<w:gridCol w:w="{width}"/>' for _ in range(column_count))
+    xml = f'<w:tbl><w:tblPr><w:tblW w:w="9360" w:type="dxa"/><w:tblLayout w:type="fixed"/>{borders}<w:tblCellMar><w:top w:w="100" w:type="dxa"/><w:left w:w="120" w:type="dxa"/><w:bottom w:w="100" w:type="dxa"/><w:right w:w="120" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>{grid_cols}</w:tblGrid>'
     for row_index, row in enumerate(rows):
         xml += "<w:tr>"
         if row_index == 0:
