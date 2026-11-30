@@ -3,7 +3,7 @@
 ## Qué es
 
 - **Jarvis · Nivel 1**: asistente de voz **local-first** en Python (`~/Descargas/jarvis`, `README.md`). Español; TTS `es`; `JARVIS_LANGUAGE=es` (CLI; la web fija `es` para STT). Audio y STT locales; LLM vía Ollama en localhost; grabaciones solo en memoria, no se guardan.
-- **No es un repositorio git** (no hay `.git`; sí hay `.gitignore`). No es paquete instalable; no hay `pyproject.toml`, `setup.py`, tests, lint, ni CI. **No hay suite de tests ni script de lint**; no ejecutes `pytest`. Verificación real: `python run_jarvis.py`, `python run_web.py`, `/api/health`, y para el frontend `npm run build` (ver quirks).
+- **Repositorio git propio** (`.git`, rama `main`, remote `origin` → `https://github.com/mejiamunguiaricardo-beep/jarvis`, privado; `.gitignore` excluye secretos/artefactos). No es paquete instalable; no hay `pyproject.toml`, `setup.py`, tests, lint, ni CI. **No hay suite de tests ni script de lint**; no ejecutes `pytest`. Verificación real: `python run_jarvis.py`, `python run_web.py`, `/api/health`, y para el frontend `npm run build` (ver quirks).
 - `jarvis/` es el paquete Python; entrypoints en la raíz. Sin base de datos; persistencia mínima en archivos `.json`/`.docx`.
 
 ## Entrypoints
