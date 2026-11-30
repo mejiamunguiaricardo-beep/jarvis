@@ -157,3 +157,12 @@ body{background:radial-gradient(ellipse at 50% 42%,#0a1620 0,#070d13 48%,#04070b
   #talk:active,#talk:active ~ .core,.stage:has(#talk:active) .core,.core.listening,
   .core.listening::before,.core.listening::after,.core.listening .core-center{animation:none!important;transform:none!important}
 }
+
+/* clase explícita .edm en #core (JS): robusta sin :has ni hermanos */
+#talk:active ~ .core{animation:none}
+.core.edm,.core.edm.listening{animation:edmBeat .34s ease-in-out infinite!important, edmHue 6s ease-in-out infinite!important}
+.core.edm::before,.core.edm.listening::before{animation:eyeSpin 9s linear infinite!important}
+.core.edm::after,.core.edm.listening::after{animation:eyePulse .55s ease-in-out infinite!important}
+.core.edm .core-center,.core.edm.listening .core-center{animation:edmGlow .55s ease-in-out infinite!important}
+#talk.edm-press{transform:scale(.94)}
+@media(prefers-reduced-motion:reduce){.core.edm,.core.edm::before,.core.edm::after,.core.edm .core-center{animation:none!important;transform:none!important}}

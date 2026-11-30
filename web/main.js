@@ -164,6 +164,7 @@ function setStatus(next) {
   core.classList.toggle("active", next !== "idle");
   core.classList.toggle("speaking", next === "speaking");
   core.classList.toggle("listening", next === "recording");
+  core.classList.toggle("edm", next === "recording");
   stateLabel.textContent = ({
     idle: "LISTO",
     recording: "TE ESCUCHO",
@@ -618,6 +619,11 @@ async function startRecording() {
   }
 }
 
+// VOZ (#talk): marca el núcleo con .edm mientras se presiona y al grabar.
+talkButton.addEventListener("pointerdown", () => { if (!talkButton.disabled) core.classList.add("edm"); });
+for (const ev of ["pointerup", "pointercancel", "pointerleave", "blur"]) {
+  talkButton.addEventListener(ev, () => core.classList.remove("edm"));
+}
 talkButton.addEventListener("click", () => {
   if (status === "recording") recorder?.stop();
   else if (status === "idle") void startRecording();
