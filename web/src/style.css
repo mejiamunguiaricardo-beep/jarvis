@@ -130,3 +130,30 @@ body{background:radial-gradient(ellipse at 50% 42%,#0a1620 0,#070d13 48%,#04070b
 .speaking.core{animation-duration:.95s,.28s,6s}
 .speaking::before{animation-duration:6s}
 .active.core{animation-duration:.95s,.42s,6s}
+
+/* ============ SOLO MOVER AL PRESIONAR "VOZ" (#talk) ============
+   Quita todo movimiento permanente/al cargar. Nada se mueve solo.
+   El núcleo (.core / ojo) se anima SOLO cuando #talk (VOZ) está presionado/activo.
+   main.js: #talk -> setStatus("recording") -> #core.listening. Conserva reduced-motion. */
+.core,.core::before,.core::after,.core-center,.core-vignette,.stage::before{animation:none!important}
+.core{opacity:1;transform:none;filter:none}
+#talk:active{transform:scale(.94);transition:transform .08s}
+/* pulsar VOZ ahora: #talk:active ... O #core.listening por main.js */
+#talk:active ~ .core,
+.stage:has(#talk:active) .core,
+.core.listening{
+  animation:edmBeat .34s ease-in-out infinite!important, edmHue 6s ease-in-out infinite!important
+}
+#talk:active ~ .core::before,
+.stage:has(#talk:active) .core::before,
+.core.listening::before{animation:eyeSpin 9s linear infinite!important}
+#talk:active ~ .core::after,
+.stage:has(#talk:active) .core::after,
+.core.listening::after{animation:eyePulse .55s ease-in-out infinite!important}
+#talk:active ~ .core .core-center,
+.stage:has(#talk:active) .core-center,
+.core.listening .core-center{animation:edmGlow .55s ease-in-out infinite!important}
+@media(prefers-reduced-motion:reduce){
+  #talk:active,#talk:active ~ .core,.stage:has(#talk:active) .core,.core.listening,
+  .core.listening::before,.core.listening::after,.core.listening .core-center{animation:none!important;transform:none!important}
+}
