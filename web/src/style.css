@@ -46,3 +46,55 @@ button{color:inherit}
 .download-docx{grid-column:2;justify-self:start;padding:6px 10px;border:1px solid #3c8592;border-radius:6px;background:#102832;color:#9beafa;font-size:10px;cursor:pointer}.download-docx:hover{background:#173b48}.download-docx:disabled{opacity:.7;cursor:wait}
 .document-toggle:has(input:checked){border-color:#39bad5;box-shadow:inset 0 0 18px #39bad51a,0 0 14px #39bad51a}
 .status-light.offline{background:#ff9aa8;box-shadow:0 0 9px #ff9aa888}.conversation-tools{display:flex;align-items:center;gap:6px}.conversation-tools>#clear-chat{padding:5px 7px;border:1px solid #274957;border-radius:6px;background:#0b1922;color:#82a6b2;font:7px var(--mono);cursor:pointer}.conversation-tools>#clear-chat:hover{border-color:#4eaac0;color:#b6ecf7}.message-copy{min-width:0}.message-copy h3,.message-copy h4,.message-copy h5{margin:12px 0 5px;color:#a8e9f7;line-height:1.25}.message-copy h3{font-size:15px}.message-copy h4{font-size:13px}.message-copy h5{font-size:12px}.message-copy p{margin:0 0 9px}.message-copy strong{color:#e5f7fb}.message-copy>p:last-child{margin-bottom:0}.message-copy>code,.message-copy p>code,.message-copy li>code{padding:1px 4px;border:1px solid #264c5b;border-radius:4px;background:#07141c;color:#9eeafa;font:9px var(--mono)}.message-copy a{color:#81ddf2;text-decoration:underline;text-decoration-color:#3c7180}.message-copy hr{border:0;border-top:1px solid #264554;margin:12px 0}.markdown-list{margin:2px 0 10px;padding-left:20px}.markdown-list li{display:list-item;margin:3px 0}.message-copy blockquote{margin:7px 0;padding:7px 10px;border-left:3px solid #43b6cd;background:#0a1922;color:#a9c3cc}.markdown-table{display:block;max-width:100%;overflow-x:auto;margin:10px 0;border-collapse:collapse;font-size:9px}.markdown-table th,.markdown-table td{min-width:105px;padding:6px 7px;border:1px solid #28505e;text-align:left;vertical-align:top}.markdown-table th{background:#12313e;color:#b9edf6;font-weight:600}.markdown-table td{background:#0a1821;color:#c5dce2}.message-actions{grid-column:2;display:flex;flex-wrap:wrap;gap:6px;padding-top:1px}.download-docx,.copy-message{padding:6px 10px;border:1px solid #3c8592;border-radius:6px;background:#102832;color:#9beafa;font-size:10px;cursor:pointer}.download-docx:hover,.copy-message:hover{background:#173b48}.download-docx:disabled{opacity:.7;cursor:wait}.copy-message{border-color:#315a66;background:#0e222b;color:#a9d7e0}
+
+/* ================= OJO DE DIOS · EYE OF GOD · sci-fi HUD =================
+   Re-diseño CSS-only. Sin tocar index.html/main.js, sin build, sin CSP unsafe-inline.
+   Referencia propia (no puedo ver la imagen del usuario); NO arte protegido.
+   Conserva ids/clases de main.js (.core #core-canvas .core-center .core-vignette
+   .core-coordinates .listening .speaking .active). */
+:root{--eye-accent:#55d9f5;--eye-accent-2:#6ee6c1;--eye-red:#ff5a6e;--eye-ring:#2b6574;--eye-glow:#46d9ff}
+body{background:radial-gradient(ellipse at 50% 42%,#0a1620 0,#070d13 48%,#04070b 100%)}
+.dashboard{background-image:radial-gradient(circle at 50% 42%,#0bdfff06,transparent 55%)}
+.topbar{background:#070c12f2;border-bottom:1px solid #1a3441}
+.side-card,.tool-card{background:linear-gradient(150deg,#0c1822f7,#08111af7);border:1px solid #1c3d4d}
+.stage{background:radial-gradient(ellipse at 50% 46%,#0c1c28 0,transparent 62%);border:1px solid #1a3440;overflow:hidden}
+.stage:before{opacity:.10;background-size:28px 28px}
+/* Núcleo = OJO */
+.core{transition:filter .4s,transform .4s}
+.core::before{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(circle at 50% 50%,transparent 0 38%,#0bdfff10 39%,transparent 42%),
+    repeating-conic-gradient(from 0deg,#55d9f51a 0deg 1.5deg,transparent 1.5deg 11.25deg);
+  -webkit-mask:radial-gradient(circle at 50% 50%,transparent 0 46%,#000 48%);mask:radial-gradient(circle at 50% 50%,transparent 0 46%,#000 48%);
+  animation:eyeSpin 26s linear infinite}
+.core::after{content:"";position:absolute;inset:6%;border-radius:50%;pointer-events:none;z-index:0;
+  border:1px solid #55d9f533;box-shadow:0 0 0 1px #0bdfff10,inset 0 0 30px #0bdfff12;
+  animation:eyePulse 4.5s ease-in-out infinite}
+.core-vignette{box-shadow:0 0 90px #0ccbea14;animation:eyePulse 4.5s ease-in-out infinite}
+.core-center{border-color:#bdfaff;background:radial-gradient(circle at 50% 46%,#f6ffff 0,#bdfaff 4%,#55d9f5 11%,#1a86a6 30%,#0a3a4e 58%,#06141d 80%,#040a10 100%);
+  box-shadow:0 0 22px #55d9f1c4,0 0 70px #1daed855,inset 0 0 28px #c8f8ff88}
+.core-center:before{border-color:#e6ffffa6;box-shadow:inset 0 0 16px #6ee9ff66,0 0 18px #0bdfff33}
+.core-center:after{z-index:1;background:linear-gradient(180deg,transparent 40%,#e8ffff55 50%,transparent 60%);animation:eyeScan 2.8s linear infinite}
+.core-center span{text-shadow:0 0 8px #fff,0 0 26px #6deaff,0 0 48px #0bdfff88;color:#f2ffff}
+.core-center i{box-shadow:0 0 14px 5px #bffaff}
+/* Retícula */
+.stage{--cross:linear-gradient(#55d9f566,#55d9f566)}
+.core-coordinates{color:#6ea9bb;letter-spacing:.18em}
+/* Estado: escuchando (mint) / hablando (cyan) / activo */
+.listening .core::before{animation-duration:9s}
+.listening .core-center{box-shadow:0 0 34px #55eed3,0 0 100px #29dbbd66,inset 0 0 26px #d0fffa}
+.listening .core::after{border-color:#55eed366;box-shadow:0 0 0 1px #3bffe522,inset 0 0 30px #3bffe522}
+.speaking .core-center{transform:scale(1.06)}
+.speaking .core::before{animation-duration:6s}
+.active .core-center{box-shadow:0 0 30px #47d9f1dd,0 0 82px #1daed870,inset 0 0 26px #b5f6ff88}
+.state-badge{border-color:#2b6574}
+/* Botones / composer limpio */
+.control-button{background:linear-gradient(150deg,#0c1c28,#08121b);border-color:#2a5667;box-shadow:0 10px 24px #0004,inset 0 1px #b7f5ff0a}
+.control-button:hover{border-color:#59ccdf;background:#0e2a38;transform:translateY(-2px)}
+.composer button{box-shadow:0 0 16px #48c9e133}
+.transcript{background:linear-gradient(155deg,#0b161f,#08101a 65%);border-color:#234553}
+@keyframes eyeSpin{to{transform:rotate(360deg)}}
+@keyframes eyePulse{0%,100%{opacity:.55;transform:scale(.985)}50%{opacity:1;transform:scale(1.015)}}
+@keyframes eyeScan{0%{transform:translateY(-72%)}100%{transform:translateY(72%)}}
+/* "OJO DE DIOS" honrado sin marca protegida */
+.stage-brand p::after{content:" · EYE OF GOD";color:#4d717f}
