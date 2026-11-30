@@ -97,4 +97,3 @@ body{background:radial-gradient(ellipse at 50% 42%,#0a1620 0,#070d13 48%,#04070b
 @keyframes eyePulse{0%,100%{opacity:.55;transform:scale(.985)}50%{opacity:1;transform:scale(1.015)}}
 @keyframes eyeScan{0%{transform:translateY(-72%)}100%{transform:translateY(72%)}}
 /* "OJO DE DIOS" honrado sin marca protegida */
-.stage-brand p::after{content:" · EYE OF GOD";color:#4d717f}
