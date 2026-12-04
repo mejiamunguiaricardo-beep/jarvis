@@ -509,6 +509,39 @@ async function playFishVoice(text) {
   }
 }
 
+async function streamChat(path, body, onDelta) {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    let message = "Ocurrió un error.";
+    try { const err = await response.json(); message = err.error || message; } catch {}
+    throw new Error(message);
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let answer = "";
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let nl;
+    while ((nl = buffer.indexOf("\n")) >= 0) {
+      const line = buffer.slice(0, nl).trim();
+      buffer = buffer.slice(nl + 1);
+      if (!line) continue;
+      let chunk;
+      try { chunk = JSON.parse(line); } catch { continue; }
+      if (chunk.content) { answer += chunk.content; onDelta(answer); }
+      if (chunk.done) return answer;
+    }
+  }
+  return answer;
+}
+
 async function send(rawText) {
   const text = rawText.trim();
   if (!text || status === "thinking" || status === "speaking") return;
@@ -517,22 +550,34 @@ async function send(rawText) {
   messages.push({ role: "user", content: text });
   renderMessages();
   setStatus("thinking");
+  const useStream = !researchMode.checked && !documentMode.checked;
   try {
-    const result = await postJson("/api/chat", {
-      messages,
-      research: researchMode.checked,
-      document_mode: documentMode.checked,
-    });
-    const assistantMessage = {
-      role: "assistant",
-      content: result.answer,
-      sources: result.sources || [],
-      filename: suggestedDocxName(text, result.answer),
-    };
-    messages.push(assistantMessage);
-    renderMessages();
+    let answer = "";
+    let sources = [];
+    if (useStream) {
+      const assistantMessage = { role: "assistant", content: "", sources: [], filename: suggestedDocxName(text, "") };
+      messages.push(assistantMessage);
+      renderMessages();
+      answer = await streamChat("/api/chat-stream", { messages: messages.slice(0, -1) }, (partial) => {
+        assistantMessage.content = partial;
+        renderMessages();
+      });
+      assistantMessage.filename = suggestedDocxName(text, answer);
+    } else {
+      const result = await postJson("/api/chat", {
+        messages: messages.filter((m) => m.role === "user" || m.role === "assistant"),
+        research: researchMode.checked,
+        document_mode: documentMode.checked,
+      });
+      answer = result.answer;
+      sources = result.sources || [];
+      messages.push({ role: "assistant", content: answer, sources, filename: suggestedDocxName(text, answer) });
+      renderMessages();
+    }
+    const assistantMessage = messages[messages.length - 1];
+    if (sources.length && !assistantMessage.sources?.length) { assistantMessage.sources = sources; renderMessages(); }
     if (documentMode.checked) await downloadAsWord(assistantMessage);
-    const spokenAnswer = makeSpeechText(result.answer);
+    const spokenAnswer = makeSpeechText(answer);
     if (voiceEnabled && !documentMode.checked && spokenAnswer.length <= 3600) {
       setStatus("speaking");
       try {

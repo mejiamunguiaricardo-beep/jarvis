@@ -159,6 +159,8 @@ class JarvisHandler(SimpleHTTPRequestHandler):
             self.transcribe()
         elif self.path == "/api/speak":
             self.speak()
+        elif self.path == "/api/chat-stream":
+            self.chat_stream()
         elif self.path == "/api/agent":
             self.agent()
         else:
@@ -354,6 +356,59 @@ class JarvisHandler(SimpleHTTPRequestHandler):
             self.send_json(200, {"ok": True, "profile": profile})
         except ValueError as exc:
             self.send_json(400, {"error": str(exc)})
+
+    def chat_stream(self):
+        """POST /api/chat-stream: NDJSON streaming (normal mode; research uses /api/chat)."""
+        try:
+            payload = self.read_json(256 * 1024)
+            incoming = payload.get("messages", [])
+            if not isinstance(incoming, list) or len(incoming) > 40:
+                raise ValueError("El historial conversación no es válido.")
+            model = OLLAMA_FAST_MODEL
+            system_prompt = SYSTEM_PROMPT
+            profile = load_profile()
+            profile_lines = [f"- {key}: {value}" for key, value in profile.items() if value.strip()]
+            if profile_lines:
+                system_prompt += "\n\nPERFIL PERSONAL GUARDADO LOCALMENTE (información indicada por el usuario):\n" + "\n".join(profile_lines)
+            messages = [{"role": "system", "content": system_prompt}]
+            for item in incoming:
+                if not isinstance(item, dict) or item.get("role") not in {"user", "assistant"}:
+                    raise ValueError("El historial contiene un mensaje no válido.")
+                content = item.get("content")
+                if not isinstance(content, str) or len(content) > 12_000:
+                    raise ValueError("Uno de los mensajes está vacío o es demasiado largo.")
+                messages.append({"role": item["role"], "content": content})
+            request = urllib.request.Request(
+                OLLAMA_URL + "/api/chat",
+                data=json.dumps({"model": model, "messages": messages, "think": False,
+                                 "options": {"num_ctx": JARVIS_NUM_CTX, "num_predict": JARVIS_NUM_PREDICT},
+                                 "stream": True, "keep_alive": OLLAMA_KEEP_ALIVE}).encode(),
+                headers={"Content-Type": "application/json"}, method="POST",
+            )
+            with urllib.request.urlopen(request, timeout=OLLAMA_TIMEOUT) as response:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                for raw in response:
+                    try:
+                        chunk = json.loads(raw.decode("utf-8", errors="replace"))
+                    except json.JSONDecodeError:
+                        continue
+                    msg = chunk.get("message", {}) or {}
+                    delta = (msg.get("content") or "")
+                    if delta:
+                        self.wfile.write(json.dumps({"content": delta}, ensure_ascii=False).encode() + b"\n")
+                        self.wfile.flush()
+                    if chunk.get("done"):
+                        break
+                self.wfile.write(json.dumps({"done": True, "model": model}, ensure_ascii=False).encode() + b"\n")
+                self.wfile.flush()
+        except ValueError as exc:
+            self.send_json(400, {"error": str(exc)})
+        except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
+            print(f"Falló streaming Ollama: {exc}", flush=True)
+            self.send_json(502, {"error": "No pude conectar con Ollama o la respuesta no se pudo leer."})
 
     def agent(self):
         try:
