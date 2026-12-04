@@ -270,7 +270,7 @@ DISPATCH = {
 
 def _ollama_chat(ollama_url: str, model: str, messages: list, timeout: float) -> dict:
     payload = {"model": model, "messages": messages, "tools": TOOLS,
-               "think": False, "stream": False, "keep_alive": "30m",
+               "think": False, "stream": False, "keep_alive": os.getenv("JARVIS_OLLAMA_KEEP_ALIVE", "5m"),
                "options": {"num_ctx": 8192, "num_predict": 1400}}
     req = urllib.request.Request(ollama_url.rstrip("/") + "/api/chat",
                                  data=json.dumps(payload).encode(),

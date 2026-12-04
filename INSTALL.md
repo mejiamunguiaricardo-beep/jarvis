@@ -156,3 +156,19 @@ CI `.github/workflows/ci.yml`.
 ## No es…
 
 No instalador, no `pyproject`, no `pip install .`, no `Docker`, no `.env.example` original (si se crea, no commitear secretos), no `CONTRIBUTING`... no garantía Windows/macOS. 
+
+## Bajo RAM (sin sustituir Ollama)
+
+No hace falta cambiar de motor. `llama-server` (Ollama) carga el modelo en RAM.
+```bash
+ollama ps
+ollama stop qwen3.5:2b      # o: ollama stop all
+```
+`.env` local (no commitear; reiniciar Jarvis):
+```bash
+JARVIS_OLLAMA_KEEP_ALIVE=5m   # def 5m; 0 descarga tras responder
+JARVIS_FAST_MODEL=qwen3:0.6b
+JARVIS_RESEARCH_MODEL=qwen3.5:2b
+JARVIS_AGENT_MODEL=qwen3.5:2b
+```
+No hay servidor OpenAI `/v1` integrado; sustituir Ollama requiere adaptar `/api/chat`,`/api/tags`,`tool_calls`.

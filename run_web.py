@@ -79,8 +79,8 @@ OLLAMA_FAST_MODEL = os.getenv("JARVIS_FAST_MODEL", "qwen3:0.6b")
 OLLAMA_RESEARCH_MODEL = os.getenv("JARVIS_RESEARCH_MODEL", "qwen3.5:4b")
 # Timeout de /api/chat hacia Ollama (segundos). Antes 120; la investigación web lo sobrepasaba.
 OLLAMA_TIMEOUT = float(os.getenv("JARVIS_OLLAMA_TIMEOUT", "240"))
-# keep_alive para que Ollama no descargue el modelo entre peticiones (antes "5m").
-OLLAMA_KEEP_ALIVE = os.getenv("JARVIS_OLLAMA_KEEP_ALIVE", "30m")
+# keep_alive Ollama; menor uso de RAM vs velocidad. "0" descarga tras responder; "5m" por defecto.
+OLLAMA_KEEP_ALIVE = os.getenv("JARVIS_OLLAMA_KEEP_ALIVE", "5m")
 FISH_TTS_MODEL = os.getenv("FISH_TTS_MODEL", "s2.1-pro-free")
 FISH_TTS_VOICE_ID = os.getenv("FISH_TTS_VOICE_ID", "ae74d1059517440aa6e5d2d50598d179")
 SYSTEM_PROMPT = """Eres Jarvis, un asistente personal general. Responde en español claro y natural y adapta la respuesta a lo que la persona pidió.
