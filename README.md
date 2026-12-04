@@ -52,7 +52,7 @@ Pulsa Enter, habla y pulsa Enter otra vez. Di “salir” para cerrar. En la pri
 - `jarvis/config.py`: configuración por entorno.
 - `jarvis/app.py`: flujo, manejo de errores y tiempos por etapa.
 
-La primera versión local no instala wake word, tools, memoria persistente, cámara ni agentes: se añaden cuando voz→STT→LLM→TTS funcione de forma estable.
+La primera versión de voz no instala wake word, cámara ni memoria RAG persistente. **Jarvis Agente opcional** (`/api/agent`, `run_agent.py`) añade tools seguras + memoria local mínima sin shell ni escritura de proyecto. La voz→STT→LLM→TTS sigue siendo la base.
 
 ## Interfaz web local con Ollama
 

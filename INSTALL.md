@@ -134,6 +134,14 @@ SearXNG consulta motores externos.
 `FISH_API_KEY`, `SEARXNG_URL`, `OLLAMA_URL`, `OLLAMA_MODEL`, `JARVIS_FAST_MODEL`, `JARVIS_RESEARCH_MODEL`, `JARVIS_WHISPER_MODEL`, `JARVIS_WHISPER_DEVICE`, `JARVIS_WHISPER_COMPUTE`, `FISH_TTS_MODEL`, `FISH_TTS_VOICE_ID`, `JARVIS_LANGUAGE`, `JARVIS_OLLAMA_TIMEOUT`, `JARVIS_OLLAMA_KEEP_ALIVE`. 
 **No** en frontend. `searxng/.env` `SEARXNG_SECRET`. `.jarvis-profile.json` personal. 
 
+## Jarvis Agente (opcional)
+
+- `python run_agent.py "tu petición"`.
+- `POST http://127.0.0.1:8014/api/agent` `{"question":"...","messages":[],"max_steps":6}`.
+- Ollama + modelo agente `JARVIS_AGENT_MODEL`/`JARVIS_RESEARCH_MODEL`.
+- Tools seguras `list_files`,`read_file`,`search_text`,`web_search`(SearXNG),`write_memory`. **No shell, no delete, no write project, no secrets.** `.jarvis-memory.json`.
+- No garantiza `tool_calls` en todos los modelos Ollama; **no probado en vivo contra todos los modelos**.
+
 ## Verificación
 
 ```bash

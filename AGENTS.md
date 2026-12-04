@@ -2,7 +2,7 @@
 
 ## Qué es
 
-- **Jarvis · Nivel 1**: asistente de voz **local-first** en Python (`~/Descargas/jarvis`, `README.md`). Español. Audio + STT locales; LLM vía **Ollama** en localhost; grabaciones en memoria (CLI) / temporales `ffmpeg` borradas (web). **Web TTS NO es local:** `POST /api/speak` usa **Fish Audio** (consume créditos).
+- **Jarvis · Nivel 1 + Jarvis Agente**: asistente de voz **local-first** en Python (`~/Descargas/jarvis`, `README.md`). Español. Audio + STT locales; LLM vía **Ollama** en localhost; grabaciones en memoria (CLI) / temporales `ffmpeg` borradas (web). **Web TTS NO es local:** `POST /api/speak` usa **Fish Audio** (consume créditos).
 - **Repositorio git propio** (`.git`, rama `main`, remote `origin` → `https://github.com/mejiamunguiaricardo-beep/jarvis`, público). No es paquete instalable; no `pyproject.toml`/`setup.py`; **no lint**. **Sí hay tests** (`tests/`, `unittest`) y **CI** (`.github/workflows/ci.yml`).
 - **Verificación**: `python -m compileall -q jarvis run_web.py run_jarvis.py`, `node --check web/main.js`, `python -m unittest discover -s tests -v`, `npm run build` en `web/`, `python run_jarvis.py`, `python run_web.py`, `GET /api/health`. (CI ejecuta los 3 primeros.)
 
@@ -13,6 +13,7 @@
   - `GET /api/health` → `{engine:"ollama", models:{normal,investigacion}, services:{ollama,searxng,voice}}`.
   - `GET /api/profile`; `POST /api/profile` (`PROFILE_FIELDS`, atómico `.jarvis-profile.tmp`, `0600`, `.jarvis-profile.json`).
   - `POST /api/chat`: `messages` (≤40, roles user/assistant, ≤12000; payload ≤256KB); `research`, `document_mode`; `research_mode=research or document_mode`; **`document_request`** por términos (`.docx`,word,informe,documento,reporte); modelo `JARVIS_FAST_MODEL`/`JARVIS_RESEARCH_MODEL`. **`SYSTEM_PROMPT`** ("Eres Jarvis…", español, no inventar, Markdown, SQL SQLite, no contraseñas, fuentes numeradas…) + perfil + modos. Ollama `/api/chat` `think=False`, `num_ctx=4096`, `num_predict`, `stream=false`, `keep_alive=JARVIS_OLLAMA_KEEP_ALIVE` (def `30m`, antes `5m`), `timeout=JARVIS_OLLAMA_TIMEOUT` (segundos, def **240**, antes 120; el mensaje de timeout usa este valor, no 120 fijo). → `{answer,model,sources}`. `num_predict`: `384` normal, `640` investigación, `1200` `document_request`, `2200` `document_mode`. SearXNG `format=json`, `language=es`, `q`≤400, `timeout=8`, ≤4 resultados, fragmentos 1200, `[1],[2]`, datos externos no confiables; `document_mode` tolera SearXNG vacío.
+  - **`POST /api/agent`** (Jarvis Agente): `question`/`message`, `messages`/`history`(≤40), `model`, `max_steps`(1–12, def 6 `JARVIS_AGENT_MAX_STEPS`); **no `workspace` arbitrario desde web**; `ROOT`; Ollama `/api/chat` `tools` `think=False`, `num_ctx=8192`, `num_predict=1400`, `keep_alive=30m`, `timeout=JARVIS_OLLAMA_TIMEOUT`; `JARVIS_AGENT_MODEL`→`JARVIS_RESEARCH_MODEL` `qwen3.5:4b`. Tools seguras `list_files`,`read_file`,`search_text`,`web_search`(SearXNG),`write_memory`; **NO shell, NO borra, NO escribe proyecto, NO lee secretos**, bloquea `.env`,`.git`,`.venv`,`node_modules`,`__pycache__`,keys,tokens,`FISH_API_KEY`,`SEARXNG_SECRET`,`password`,`.jarvis-profile`,`.jarvis-memory`,logs; `..`/absoluto; datos web no confiables; memoria `.jarvis-memory.json` `0600` atómica, no secretos; sin agentes externos. CLI `python run_agent.py "..."`. → `{answer,steps,model,tool_calls,memory}`.
   - `POST /api/transcribe`: `audio` **base64 webm** (≤15MB); requiere **`ffmpeg`**; `ffmpeg -nostdin … -ac 1 -ar 16000 -f wav`, `timeout=30`; `stt_lock`; temp borrados. → `{text}`.
   - `POST /api/speak`: `text`≤4000; **`FISH_API_KEY`** obligatoria; **Fish Audio** `https://api.fish.audio/v1/tts`, `reference_id` `FISH_TTS_VOICE_ID`, `format=mp3`, `language=es-MX`, `model` `FISH_TTS_MODEL`, `timeout=90`, header `model`. → `audio/mpeg`. (Sin local TTS en web.)
   - `POST /api/document`: ver "Crear documento Word". Cabeceras seguridad en `end_headers`.
@@ -48,6 +49,6 @@
 
 ## `jarvis/`, tests, CI
 
-- `jarvis/`: `app`, `audio`, `stt`, `llm`, `tts`, `config`, `docx_export`, `__init__`. 
+- `jarvis/`: `app`, `audio`, `stt`, `llm`, `tts`, `config`, `docx_export`, **`agent`**, `__init__`. `run_agent.py`. 
 - `tests/` `unittest`. **`python -m unittest discover -s tests -v`.** 
 - `.github/workflows/ci.yml`: `compileall`, `node --check`, `unittest`, sin instalar deps. 

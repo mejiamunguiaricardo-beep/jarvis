@@ -15,3 +15,5 @@ searxng/.env
 .directory
 *.tmp
 !searxng/.env.example
+.jarvis-memory.json
+.jarvis-memory.tmp

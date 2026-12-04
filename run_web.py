@@ -16,6 +16,7 @@ import urllib.request
 
 from jarvis.stt import FasterWhisperSTT
 from jarvis.docx_export import build_docx
+from jarvis.agent import run_agent
 
 ROOT = Path(__file__).resolve().parent
 WEB_ROOT = ROOT / "web"
@@ -155,6 +156,8 @@ class JarvisHandler(SimpleHTTPRequestHandler):
             self.transcribe()
         elif self.path == "/api/speak":
             self.speak()
+        elif self.path == "/api/agent":
+            self.agent()
         else:
             self.send_error(404)
 
@@ -343,6 +346,39 @@ class JarvisHandler(SimpleHTTPRequestHandler):
             self.send_json(200, {"ok": True, "profile": profile})
         except ValueError as exc:
             self.send_json(400, {"error": str(exc)})
+
+    def agent(self):
+        try:
+            payload = self.read_json(256 * 1024)
+            question = payload.get("question") or payload.get("message") or payload.get("input") or ""
+            if not isinstance(question, str) or not question.strip():
+                raise ValueError("Falta `question`.")
+            history = payload.get("messages", payload.get("history", []))
+            if history is None:
+                history = []
+            if not isinstance(history, list) or len(history) > 40:
+                raise ValueError("Historial inválido.")
+            model = payload.get("model")
+            if model is not None and not isinstance(model, str):
+                raise ValueError("model inválido.")
+            max_steps = payload.get("max_steps")
+            if max_steps is not None:
+                max_steps = int(max_steps)
+            # NO se permite `workspace` arbitrario desde la web; solo proyecto (o JARVIS_AGENT_WORKSPACE).
+            result = run_agent(question, workspace=ROOT, model=model or None,
+                               max_steps=max_steps, ollama_url=OLLAMA_URL, history=history)
+            self.send_json(200, result)
+        except ValueError as exc:
+            self.send_json(400, {"error": str(exc)})
+        except urllib.error.HTTPError as exc:
+            print(f"Ollama respondió HTTP {exc.code}", flush=True)
+            self.send_json(502, {"error": "Ollama no pudo responder. Revisa modelo/Ollama."})
+        except (urllib.error.URLError, TimeoutError) as exc:
+            print(f"No se pudo conectar con Ollama: {exc}", flush=True)
+            self.send_json(502, {"error": "No pude conectar con Ollama."})
+        except Exception as exc:
+            print(f"Falló agente: {exc}", flush=True)
+            self.send_json(500, {"error": "Falló el agente."})
 
     def transcribe(self):
         temp_paths = []
