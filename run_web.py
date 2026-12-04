@@ -488,77 +488,90 @@ class JarvisHandler(SimpleHTTPRequestHandler):
             for temp_path in temp_paths:
                 Path(temp_path).unlink(missing_ok=True)
 
+    def send_audio(self, audio: bytes, content_type: str) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(audio)))
+        self.end_headers()
+        self.wfile.write(audio)
+
+    def fish_audio(self, text: str, api_key: str) -> bytes:
+        request = urllib.request.Request(
+            "https://api.fish.audio/v1/tts",
+            data=json.dumps({
+                "text": text.strip(),
+                "reference_id": FISH_TTS_VOICE_ID,
+                "format": "mp3",
+                "latency": "normal",
+                "temperature": 0.25,
+                "top_p": 0.6,
+                "chunk_length": 300,
+                "condition_on_previous_chunks": True,
+                "normalize": True,
+                "language": "es-MX",
+            }).encode(),
+            headers={"Authorization": f"Bearer {api_key}",
+                     "Content-Type": "application/json",
+                     "model": FISH_TTS_MODEL},
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=90) as response:
+            return response.read()
+
     def speak(self):
         try:
             payload = self.read_json(64 * 1024)
             text = payload.get("text", "")
             if not isinstance(text, str) or not text.strip() or len(text) > 4000:
                 raise ValueError("El texto está vacío o es demasiado largo.")
-            engine = os.getenv("JARVIS_TTS", "auto").strip().lower()
+            engine = (os.getenv("JARVIS_TTS") or "auto").strip().lower()
             if engine == "off":
                 self.send_json(503, {"error": "La voz está desactivada (JARVIS_TTS=off)."})
                 return
-            # Voz local primero: más rápida, privada y sin API key.
-            if engine in {"auto", "piper", "espeak", "local"}:
+            api_key = os.getenv("FISH_API_KEY")
+            # Voz JARVIS de Iron Man: Fish Audio primero si hay API key.
+            if engine in {"auto", "fish", "jarvis"} and api_key:
                 try:
-                    audio = local_wav(text, "auto" if engine == "local" else engine)
+                    audio = self.fish_audio(text, api_key)
+                except urllib.error.HTTPError as exc:
+                    details = exc.read().decode("utf-8", errors="replace")
+                    print(f"Fish Audio TTS respondió HTTP {exc.code}: {details}", flush=True)
+                    if engine in {"fish", "jarvis"}:
+                        self.send_json(502, {"error": f"Fish Audio no pudo generar la voz (HTTP {exc.code}). Revisa el ID de voz, la API key y el saldo de tu cuenta."})
+                        return
+                    print("Fish Audio falló; uso voz local.", flush=True)
+                except (urllib.error.URLError, TimeoutError) as exc:
+                    print(f"No se pudo conectar con Fish Audio TTS: {exc}", flush=True)
+                    if engine in {"fish", "jarvis"}:
+                        self.send_json(502, {"error": "No pude conectar con Fish Audio para generar la voz."})
+                        return
+                    print("Fish Audio no disponible; uso voz local.", flush=True)
+                else:
+                    self.send_audio(audio, "audio/mpeg")
+                    return
+            if engine in {"auto", "local", "piper", "espeak", "jarvis"}:
+                try:
+                    audio = local_wav(text, "auto" if engine in {"local", "jarvis"} else engine)
                 except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
                     if engine != "auto":
                         self.send_json(503, {"error": f"No pude generar la voz local: {exc}"})
                         return
                     print(f"Voz local no disponible: {exc}", flush=True)
                 else:
-                    self.send_response(200)
-                    self.send_header("Content-Type", "audio/wav")
-                    self.send_header("Cache-Control", "no-store")
-                    self.send_header("Content-Length", str(len(audio)))
-                    self.end_headers()
-                    self.wfile.write(audio)
+                    self.send_audio(audio, "audio/wav")
                     return
-            api_key = os.getenv("FISH_API_KEY")
-            if not api_key:
-                self.send_json(503, {"error": "No hay voz local configurada ni FISH_API_KEY en el .env de Jarvis."})
+            if engine in {"fish", "jarvis"}:
+                self.send_json(503, {"error": "Falta FISH_API_KEY en el .env de Jarvis para la voz de Iron Man."})
                 return
-            request = urllib.request.Request(
-                "https://api.fish.audio/v1/tts",
-                data=json.dumps({
-                    "text": text.strip(),
-                    "reference_id": FISH_TTS_VOICE_ID,
-                    "format": "mp3",
-                    "latency": "normal",
-                    "temperature": 0.25,
-                    "top_p": 0.6,
-                    "chunk_length": 300,
-                    "condition_on_previous_chunks": True,
-                    "normalize": True,
-                    "language": "es-MX",
-                }).encode(),
-                headers={"Authorization": f"Bearer {api_key}",
-                         "Content-Type": "application/json",
-                         "model": FISH_TTS_MODEL},
-                method="POST",
-            )
-            with urllib.request.urlopen(request, timeout=90) as response:
-                audio = response.read()
-            self.send_response(200)
-            self.send_header("Content-Type", "audio/mpeg")
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("Content-Length", str(len(audio)))
-            self.end_headers()
-            self.wfile.write(audio)
+            self.send_json(503, {"error": "No hay motor de voz disponible (JARVIS_TTS)."})
         except ValueError as exc:
             self.send_json(400, {"error": str(exc)})
-        except urllib.error.HTTPError as exc:
-            details = exc.read().decode("utf-8", errors="replace")
-            print(f"Fish Audio TTS respondió HTTP {exc.code}: {details}")
-            self.send_json(502, {"error": f"Fish Audio no pudo generar la voz (HTTP {exc.code}). Revisa el ID de voz, la API key y el saldo de tu cuenta."})
-        except (urllib.error.URLError, TimeoutError) as exc:
-            print(f"No se pudo conectar con Fish Audio TTS: {exc}")
-            self.send_json(502, {"error": "No pude conectar con Fish Audio para generar la voz."})
 
     def do_GET(self):
         if self.path == "/api/health":
             voice = local_status()
+            voice["fish"] = bool(os.getenv("FISH_API_KEY"))
             self.send_json(200, {
                 "engine": "ollama",
                 "models": {"normal": OLLAMA_FAST_MODEL, "investigacion": OLLAMA_RESEARCH_MODEL},

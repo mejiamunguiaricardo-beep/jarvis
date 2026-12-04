@@ -16,8 +16,8 @@
 - **git**. 
 - **Node.js/npm** **solo** para `node --check` / `npm run build`; **no** para servir. 
 - CLI voz: **espeak-ng** (`espeak`) o **Piper**; `sounddevice` + **PortAudio**. 
-- **Voz web local:** **Piper** (`piper-tts`) o **espeak-ng**; devuelve WAV y **no requiere API key**. 
-- Web voz opcional en la nube: **Fish Audio** + `FISH_API_KEY` (`JARVIS_TTS=fish`; **consume créditos**; no frontend; no imprimir). 
+- **Voz web JARVIS de Iron Man:** **Fish Audio** + `FISH_API_KEY` (`JARVIS_TTS=auto`; **consume créditos**; no frontend; no imprimir). 
+- **Voz web local de respaldo:** **Piper** (`piper-tts`) o **espeak-ng**; devuelve WAV y **no requiere API key**. `JARVIS_TTS=local` la fuerza. 
 - **SearXNG** opcional para **Modo investigación/Crear documento**. 
 
 ### Modelos Ollama
@@ -44,7 +44,7 @@ curl -LO https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/davef
 curl -LO https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/davefx/medium/es_ES-davefx-medium.onnx.json
 mv es_ES-davefx-medium.onnx* ~/.local/share/jarvis/piper/voices/
 ```
-Jarvis detecta la voz automáticamente; también puedes fijar `PIPER_VOICE=/ruta/voz.onnx`. Si Piper no está, usa **espeak-ng**. Sin voz local, `JARVIS_TTS=fish` usa Fish Audio con `FISH_API_KEY`. 
+Jarvis detecta la voz automáticamente; también puedes fijar `PIPER_VOICE=/ruta/voz.onnx`. La web usa **Fish Audio (voz JARVIS de Iron Man)** si hay `FISH_API_KEY`; si no, cae a Piper y luego a **espeak-ng**. `JARVIS_TTS=local` fuerza la voz local. 
 
 ---
 
@@ -73,10 +73,11 @@ cp -n .env.example .env 2>/dev/null || true   # editar .env; NUNCA commitear
 # JARVIS_RESEARCH_MODEL=qwen3.5:4b
 # JARVIS_AGENT_MODEL=qwen3.5:4b
 # JARVIS_EMBED_MODEL=nomic-embed-text
-# JARVIS_TTS=auto            # auto|piper|espeak|fish|off
+# JARVIS_TTS=auto            # auto = Fish (Iron Man) si hay clave; si no, local
 # PIPER_VOICE=               # vacío = busca en ~/.local/share/jarvis/piper/voices/
 # OLLAMA_URL=http://127.0.0.1:11434
-# FISH_API_KEY=...          # solo si JARVIS_TTS=fish; consume créditos
+# FISH_API_KEY=...          # voz JARVIS de Iron Man; consume créditos
+# FISH_TTS_VOICE_ID=ae74d1059517440aa6e5d2d50598d179
 # SEARXNG_URL=http://127.0.0.1:8080
 
 bash abrir_jarvis.sh          # recomendado; o: python run_web.py
@@ -140,10 +141,10 @@ python run_web.py                   # http://127.0.0.1:8014
 4. Si SearXNG no responde → error / sin fuentes; `document_mode` tolera vacío. 
 SearXNG consulta motores externos. 
 
-## Voz (local primero)
+## Voz (JARVIS de Iron Man + respaldo local)
 
-- **Web:** micrófono + `ffmpeg` para STT; `POST /api/speak` usa **Piper** (`PIPER_VOICE`/`PIPER_BIN`) o **espeak-ng** y devuelve **WAV**; `JARVIS_TTS=auto|piper|espeak|fish|off`. Si no hay voz local, **Fish Audio** con `FISH_API_KEY` (`FISH_TTS_MODEL`, `FISH_TTS_VOICE_ID`, `es-MX`, `mp3`, **consume créditos**). 
-- **CLI:** `python run_jarvis.py`, Enter/Enter, `salir`. Mismas variables `JARVIS_TTS`, `PIPER_VOICE`, `JARVIS_TTS_VOICE`, `JARVIS_LANGUAGE`; reproduce el WAV con `sounddevice`/`ffplay`/`aplay`. 
+- **Web:** micrófono + `ffmpeg` para STT; `POST /api/speak` usa **Fish Audio** (voz JARVIS de Iron Man) si hay `FISH_API_KEY`, y devuelve **MP3**. Si no hay clave o Fish falla, usa **Piper** (`PIPER_VOICE`/`PIPER_BIN`) o **espeak-ng** y devuelve **WAV**. `JARVIS_TTS=auto|fish|local|piper|espeak|off`. Fish **consume créditos**; `local` evita la nube. 
+- **CLI:** `python run_jarvis.py`, Enter/Enter, `salir`. La CLI usa voz local (Piper/espeak) con `JARVIS_TTS`, `PIPER_VOICE`, `JARVIS_TTS_VOICE`, `JARVIS_LANGUAGE`; reproduce el WAV con `sounddevice`/`ffplay`/`aplay`. 
 
 ## Configuración `.env`
 

@@ -20,7 +20,7 @@ python -m pip install -r requirements.txt
 python -m pip install -r requirements-voice.txt   # voz local Piper (opcional)
 ```
 
-Si `sounddevice` no encuentra PortAudio, instala el paquete de audio de tu distribución. La voz local usa **Piper** (`piper-tts` + un modelo `.onnx` en `~/.local/share/jarvis/piper/voices/` o `PIPER_VOICE`) y cae a **espeak-ng** si Piper no está. Fish Audio sigue disponible con `JARVIS_TTS=fish` y `FISH_API_KEY`.
+Si `sounddevice` no encuentra PortAudio, instala el paquete de audio de tu distribución. La **voz JARVIS de Iron Man** usa Fish Audio (`FISH_API_KEY` + `FISH_TTS_VOICE_ID`); si no hay clave o falla, Jarvis usa **Piper** (`piper-tts` + un modelo `.onnx` en `~/.local/share/jarvis/piper/voices/` o `PIPER_VOICE`) y luego **espeak-ng**. `JARVIS_TTS=local` fuerza la voz local; `JARVIS_TTS=fish` fuerza solo Fish.
 
 ## Ejecutar
 
@@ -46,9 +46,10 @@ Pulsa Enter, habla y pulsa Enter otra vez. Di “salir” para cerrar. En la pri
 | `JARVIS_WHISPER_COMPUTE` | `int8` | Tipo de cómputo |
 | `JARVIS_AUDIO_DEVICE` | dispositivo predeterminado | Índice/nombre de entrada de PortAudio |
 | `JARVIS_MAX_RECORD_SECONDS` | `20` | Límite de cada captura |
-| `JARVIS_TTS` | `auto` | `auto`, `espeak`, `piper`, `fish` o `off` |
+| `JARVIS_TTS` | `auto` | `auto` (Fish si hay clave; si no, local), `fish`, `local`, `piper`, `espeak` o `off` |
 | `JARVIS_TTS_VOICE` | `es` | Voz de espeak-ng (por ejemplo `es`, `es+f3`, `es+f5`) |
 | `PIPER_VOICE` | vacío | Ruta al modelo de voz Piper `.onnx` |
+| `FISH_TTS_VOICE_ID` | voz JARVIS | ID de voz de Iron Man en Fish Audio |
 
 ## Estructura
 
@@ -66,9 +67,9 @@ La primera versión de voz no instala wake word ni cámara. **Jarvis Agente opci
 
 ## Interfaz web local con Ollama
 
-La página de Jarvis usa Ollama en `localhost` para responder y Faster-Whisper para transcribir el micrófono. La voz de salida es **local por defecto**: Piper (`PIPER_VOICE` o `~/.local/share/jarvis/piper/voices/`) o espeak-ng, y devuelve WAV sin API key. Opcionalmente, `JARVIS_TTS=fish` usa **Fish Audio** con la voz configurada por `FISH_TTS_VOICE_ID`; el texto se envía a Fish Audio y puede consumir créditos. El micrófono y el modelo Ollama siguen siendo locales. La página se sirve como HTML y JavaScript, sin compilación ni instalación de Node.js.
+La página de Jarvis usa Ollama en `localhost` para responder y Faster-Whisper para transcribir el micrófono. La voz de salida es la **voz JARVIS de Iron Man** vía **Fish Audio** (`FISH_API_KEY`, `FISH_TTS_VOICE_ID`); si no hay clave o Fish falla, usa **Piper** o **espeak-ng** localmente y devuelve WAV. El micrófono y el modelo Ollama siguen siendo locales; Fish Audio recibe el texto para generar la voz y puede consumir créditos. La página se sirve como HTML y JavaScript, sin compilación ni instalación de Node.js.
 
-La clave de Fish Audio, si la usas, se guarda como `FISH_API_KEY=...` en `.env`, dentro de la carpeta del proyecto. Nunca la pongas en el frontend ni la compartas.
+La clave de Fish Audio se guarda como `FISH_API_KEY=...` en `.env`, dentro de la carpeta del proyecto. Nunca la pongas en el frontend ni la compartas. `JARVIS_TTS=local` evita enviar texto a Fish.
 
 Abre Jarvis con `~/Descargas/jarvis/abrir_jarvis.sh`. La página está en `http://127.0.0.1:8014`. El modo normal usa el modelo configurado en `JARVIS_FAST_MODEL` y el modo investigación usa `JARVIS_RESEARCH_MODEL`; ambos deben estar descargados en Ollama. En investigación, Jarvis busca la pregunta más reciente en la instancia local de SearXNG configurada en `SEARXNG_URL` y muestra los enlaces de las fuentes. El perfil personal se guarda en `.jarvis-profile.json` y se añade al contexto de Ollama; la conversación sigue siendo temporal. El micrófono y los modelos se procesan localmente; SearXNG consulta motores de búsqueda externos. La sección de WhatsApp abre un chat oficial `wa.me` con el mensaje prellenado para que el usuario lo revise y lo envíe manualmente.
 
