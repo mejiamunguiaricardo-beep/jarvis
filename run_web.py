@@ -112,7 +112,7 @@ stt = FasterWhisperSTT(
 )
 stt_lock = threading.Lock()
 class JarvisHandler(SimpleHTTPRequestHandler):
-    server_version = "Jarvis/1.0"
+    server_version = "Jarvis/2.0 MK2"
     sys_version = ""
 
     def __init__(self, *args, **kwargs):
@@ -574,6 +574,8 @@ class JarvisHandler(SimpleHTTPRequestHandler):
             voice["fish"] = bool(os.getenv("FISH_API_KEY"))
             self.send_json(200, {
                 "engine": "ollama",
+                "name": "Jarvis MK 2",
+                "version": "MK 2",
                 "models": {"normal": OLLAMA_FAST_MODEL, "investigacion": OLLAMA_RESEARCH_MODEL},
                 "agent": {"model": os.getenv("JARVIS_AGENT_MODEL", "qwen3.5:4b")},
                 "services": {
@@ -594,5 +596,5 @@ class JarvisHandler(SimpleHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"Jarvis web local en http://127.0.0.1:8014 — Rápido: {OLLAMA_FAST_MODEL} — Investigación: {OLLAMA_RESEARCH_MODEL} — Ctrl+C para cerrar")
+    print(f"Jarvis MK 2 web local en http://127.0.0.1:8014 — Rápido: {OLLAMA_FAST_MODEL} — Investigación: {OLLAMA_RESEARCH_MODEL} — Ctrl+C para cerrar")
     ThreadingHTTPServer(("127.0.0.1", 8014), JarvisHandler).serve_forever()

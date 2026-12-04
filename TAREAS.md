@@ -1,4 +1,4 @@
-# Tareas para probar a Jarvis
+# Tareas para probar a Jarvis MK 2
 
 Usa **Jarvis Agente** desde la web (`POST /api/agent`) o la terminal:
 

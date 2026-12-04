@@ -1,4 +1,4 @@
-# Jarvis · Nivel 1
+# Jarvis MK 2 · Nivel 1
 
 Asistente de voz con push-to-talk y proveedores intercambiables. El audio y el STT corren localmente; el LLM usa Ollama en `localhost`. Las grabaciones solo viven en memoria y no se guardan en disco.
 

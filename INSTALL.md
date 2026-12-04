@@ -1,6 +1,6 @@
 # Guía de instalación de Jarvis
 
-**Jarvis · Nivel 1** es una app **local-first** en Python. No hay instalador `.exe/.msi`, no es extensión, no es `pip install .`. Se **clona**, se crea `.venv`, se instala `requirements.txt`, se configura `.env`, y se abre **`http://127.0.0.1:8014`**. (`pyproject.toml` solo configura herramientas de desarrollo: ruff, pytest y mypy.) 
+**Jarvis MK 2** es una app **local-first** en Python. No hay instalador `.exe/.msi`, no es extensión, no es `pip install .`. Se **clona**, se crea `.venv`, se instala `requirements.txt`, se configura `.env`, y se abre **`http://127.0.0.1:8014`**. (`pyproject.toml` solo configura herramientas de desarrollo: ruff, pytest y mypy.) 
 
 **Repo público:** `https://github.com/mejiamunguiaricardo-beep/jarvis` (`main`). **No hay secretos en el repo**; `.env`, `searxng/.env`, `.jarvis-profile.json`, `.venv`, `node_modules`, `__pycache__`, logs son locales. 
 
