@@ -1,10 +1,8 @@
 """Local Jarvis web app backed by Ollama with local STT and Fish Audio TTS."""
 
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import base64
 import json
 import os
-from pathlib import Path
 import re
 import shutil
 import subprocess
@@ -13,10 +11,13 @@ import threading
 import urllib.error
 import urllib.parse
 import urllib.request
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
-from jarvis.stt import FasterWhisperSTT
-from jarvis.docx_export import build_docx
 from jarvis.agent import run_agent
+from jarvis.docx_export import build_docx
+from jarvis.stt import FasterWhisperSTT
+from jarvis.voice import local_status, local_wav
 
 ROOT = Path(__file__).resolve().parent
 WEB_ROOT = ROOT / "web"
@@ -61,7 +62,10 @@ def load_local_env():
                "JARVIS_WHISPER_MODEL", "JARVIS_WHISPER_DEVICE",
                "JARVIS_WHISPER_COMPUTE", "FISH_TTS_MODEL", "FISH_TTS_VOICE_ID",
                "JARVIS_LANGUAGE", "JARVIS_OLLAMA_TIMEOUT", "JARVIS_OLLAMA_KEEP_ALIVE",
-               "JARVIS_NUM_PREDICT", "JARVIS_NUM_CTX"}
+               "JARVIS_NUM_PREDICT", "JARVIS_NUM_CTX", "JARVIS_AGENT_MODEL",
+               "JARVIS_AGENT_MAX_STEPS", "JARVIS_EMBED_MODEL", "JARVIS_EMBED",
+               "JARVIS_MEMORY_MAX", "JARVIS_MEMORY_RECALL", "JARVIS_TTS",
+               "JARVIS_TTS_VOICE", "PIPER_VOICE", "PIPER_BIN", "ESPEAK_BIN"}
     for line in env_file.read_text().splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
@@ -490,9 +494,30 @@ class JarvisHandler(SimpleHTTPRequestHandler):
             text = payload.get("text", "")
             if not isinstance(text, str) or not text.strip() or len(text) > 4000:
                 raise ValueError("El texto está vacío o es demasiado largo.")
+            engine = os.getenv("JARVIS_TTS", "auto").strip().lower()
+            if engine == "off":
+                self.send_json(503, {"error": "La voz está desactivada (JARVIS_TTS=off)."})
+                return
+            # Voz local primero: más rápida, privada y sin API key.
+            if engine in {"auto", "piper", "espeak", "local"}:
+                try:
+                    audio = local_wav(text, "auto" if engine == "local" else engine)
+                except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+                    if engine != "auto":
+                        self.send_json(503, {"error": f"No pude generar la voz local: {exc}"})
+                        return
+                    print(f"Voz local no disponible: {exc}", flush=True)
+                else:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "audio/wav")
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("Content-Length", str(len(audio)))
+                    self.end_headers()
+                    self.wfile.write(audio)
+                    return
             api_key = os.getenv("FISH_API_KEY")
             if not api_key:
-                self.send_json(500, {"error": "Falta FISH_API_KEY en el archivo .env de Jarvis."})
+                self.send_json(503, {"error": "No hay voz local configurada ni FISH_API_KEY en el .env de Jarvis."})
                 return
             request = urllib.request.Request(
                 "https://api.fish.audio/v1/tts",
@@ -533,14 +558,17 @@ class JarvisHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/api/health":
+            voice = local_status()
             self.send_json(200, {
                 "engine": "ollama",
                 "models": {"normal": OLLAMA_FAST_MODEL, "investigacion": OLLAMA_RESEARCH_MODEL},
+                "agent": {"model": os.getenv("JARVIS_AGENT_MODEL", "qwen3.5:4b")},
                 "services": {
                     "ollama": service_is_available(OLLAMA_URL + "/api/tags"),
                     "searxng": service_is_available(SEARXNG_URL + "/search?q=jarvis&format=json"),
-                    "voice": bool(os.getenv("FISH_API_KEY")),
+                    "voice": bool(os.getenv("FISH_API_KEY")) or voice["piper"] or voice["espeak"],
                 },
+                "tts": voice,
             })
             return
         if self.path == "/api/profile":

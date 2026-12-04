@@ -1,8 +1,8 @@
 from __future__ import annotations
 
-import time
 import select
 import sys
+import time
 
 
 class Microphone:
@@ -16,8 +16,8 @@ class Microphone:
 
     def record(self):
         try:
-            import sounddevice as sd
             import numpy as np
+            import sounddevice as sd
         except ImportError as exc:
             raise RuntimeError("Falta audio: instala las dependencias con `python -m pip install -r requirements.txt`.") from exc
 

@@ -486,7 +486,7 @@ async function downloadAsWord(message, button = null) {
   }
 }
 
-async function playFishVoice(text) {
+async function playVoice(text) {
   const response = await fetch("/api/speak", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -494,7 +494,7 @@ async function playFishVoice(text) {
   });
   if (!response.ok) {
     const result = await response.json();
-    throw new Error(result.error || "Fish Audio no pudo generar la voz.");
+    throw new Error(result.error || "No pude generar la voz.");
   }
   const audioUrl = URL.createObjectURL(await response.blob());
   const audio = new Audio(audioUrl);
@@ -581,7 +581,7 @@ async function send(rawText) {
     if (voiceEnabled && !documentMode.checked && spokenAnswer.length <= 3600) {
       setStatus("speaking");
       try {
-        if (spokenAnswer) await playFishVoice(spokenAnswer);
+        if (spokenAnswer) await playVoice(spokenAnswer);
       } catch (error) {
         showError(error instanceof Error ? `La respuesta está lista, pero no pude reproducir la voz: ${error.message}` : "La respuesta está lista, pero no pude reproducir la voz.");
       }

@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
+import re
+import zipfile
 from datetime import date
 from html import escape
 from io import BytesIO
-import re
-import zipfile
-
 
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 

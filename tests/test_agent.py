@@ -7,7 +7,7 @@ class AgentSafePathTest(unittest.TestCase):
     def test_tools_are_only_safe_set(self):
         self.assertEqual(
             set(DISPATCH),
-            {"list_files", "read_file", "search_text", "web_search", "write_memory"},
+            {"list_files", "read_file", "search_text", "web_search", "search_memory", "write_memory"},
         )
         names = {t["function"]["name"] for t in TOOLS}
         self.assertEqual(names, set(DISPATCH))

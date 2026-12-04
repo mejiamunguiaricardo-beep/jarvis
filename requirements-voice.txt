@@ -1,0 +1,5 @@
+# Voz local sin conexión (Piper). Opcional.
+# Instalar: .venv/bin/pip install -r requirements-voice.txt
+# Descarga una voz .onnx en español en ~/.local/share/jarvis/piper/voices/
+# o define PIPER_VOICE con la ruta del modelo.
+piper-tts>=1.9
