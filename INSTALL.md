@@ -172,3 +172,8 @@ JARVIS_RESEARCH_MODEL=qwen3.5:2b
 JARVIS_AGENT_MODEL=qwen3.5:2b
 ```
 No hay servidor OpenAI `/v1` integrado; sustituir Ollama requiere adaptar `/api/chat`,`/api/tags`,`tool_calls`.
+
+
+## Si Jarvis corta respuestas
+
+`num_predict` bajo. Ajustar `.env`: `JARVIS_NUM_PREDICT=1024` (def 1024), `JARVIS_NUM_CTX=8192`; reiniciar. `document_mode` `2200`, `document_request` `1200`, investigación `max(640,JARVIS_NUM_PREDICT)`. `no streaming`.

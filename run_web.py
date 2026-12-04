@@ -60,7 +60,8 @@ def load_local_env():
                "JARVIS_FAST_MODEL", "JARVIS_RESEARCH_MODEL",
                "JARVIS_WHISPER_MODEL", "JARVIS_WHISPER_DEVICE",
                "JARVIS_WHISPER_COMPUTE", "FISH_TTS_MODEL", "FISH_TTS_VOICE_ID",
-               "JARVIS_LANGUAGE", "JARVIS_OLLAMA_TIMEOUT", "JARVIS_OLLAMA_KEEP_ALIVE"}
+               "JARVIS_LANGUAGE", "JARVIS_OLLAMA_TIMEOUT", "JARVIS_OLLAMA_KEEP_ALIVE",
+               "JARVIS_NUM_PREDICT", "JARVIS_NUM_CTX"}
     for line in env_file.read_text().splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
@@ -81,6 +82,8 @@ OLLAMA_RESEARCH_MODEL = os.getenv("JARVIS_RESEARCH_MODEL", "qwen3.5:4b")
 OLLAMA_TIMEOUT = float(os.getenv("JARVIS_OLLAMA_TIMEOUT", "240"))
 # keep_alive Ollama; menor uso de RAM vs velocidad. "0" descarga tras responder; "5m" por defecto.
 OLLAMA_KEEP_ALIVE = os.getenv("JARVIS_OLLAMA_KEEP_ALIVE", "5m")
+JARVIS_NUM_PREDICT = int(os.getenv("JARVIS_NUM_PREDICT", "1024"))
+JARVIS_NUM_CTX = int(os.getenv("JARVIS_NUM_CTX", "8192"))
 FISH_TTS_MODEL = os.getenv("FISH_TTS_MODEL", "s2.1-pro-free")
 FISH_TTS_VOICE_ID = os.getenv("FISH_TTS_VOICE_ID", "ae74d1059517440aa6e5d2d50598d179")
 SYSTEM_PROMPT = """Eres Jarvis, un asistente personal general. Responde en español claro y natural y adapta la respuesta a lo que la persona pidió.
@@ -253,8 +256,8 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 OLLAMA_URL + "/api/chat",
                 data=json.dumps({"model": model, "messages": messages,
                                  "think": False,
-                                 "options": {"num_ctx": 4096,
-                                             "num_predict": 2200 if document_mode else (1200 if document_request else (640 if research_mode else 384))},
+                                 "options": {"num_ctx": JARVIS_NUM_CTX,
+                                             "num_predict": 2200 if document_mode else (1200 if document_request else (max(640, JARVIS_NUM_PREDICT) if research_mode else JARVIS_NUM_PREDICT))},
                                  "stream": False, "keep_alive": OLLAMA_KEEP_ALIVE}).encode(),
                 headers={"Content-Type": "application/json"},
                 method="POST",
