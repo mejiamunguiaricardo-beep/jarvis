@@ -327,16 +327,21 @@ class JarvisHandler(SimpleHTTPRequestHandler):
             payload = self.read_json(16 * 1024)
             if not isinstance(payload, dict):
                 raise ValueError("El perfil no tiene un formato válido.")
+            clear = payload.get("clear", False) or payload.get("action") == "clear" or payload.get("mode") == "clear"
+            if not isinstance(clear, bool):
+                raise ValueError("`clear` inválido.")
             profile = {}
-            for key, limit in PROFILE_FIELDS.items():
-                value = payload.get(key, "")
-                if not isinstance(value, str):
-                    raise ValueError("Los datos del perfil deben ser texto.")
-                value = value.strip()
-                if len(value) > limit:
-                    raise ValueError(f"El campo {key} supera el límite de {limit} caracteres.")
-                if value:
-                    profile[key] = value
+            if not clear:
+                for key, limit in PROFILE_FIELDS.items():
+                    value = payload.get(key, "")
+                    if not isinstance(value, str):
+                        raise ValueError("Los datos del perfil deben ser texto.")
+                    value = value.strip()
+                    if len(value) > limit:
+                        raise ValueError(f"El campo {key} supera el límite de {limit} caracteres.")
+                    if value:
+                        profile[key] = value
+            # clear=true -> profile={} ; no borra .env ni secretos, solo .jarvis-profile.json
             with profile_lock:
                 temp_file = PROFILE_FILE.with_suffix(".tmp")
                 temp_file.write_text(json.dumps(profile, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

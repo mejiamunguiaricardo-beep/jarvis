@@ -14,6 +14,7 @@ const documentMode = document.querySelector("#document-mode");
 const whatsappForm = document.querySelector("#whatsapp-form");
 const profileForm = document.querySelector("#profile-form");
 const profileStatus = document.querySelector("#profile-status");
+const clearProfileButton = document.querySelector("#clear-profile");
 const composer = document.querySelector("#composer");
 const draft = document.querySelector("#draft");
 const sendButton = document.querySelector("#send");
@@ -666,6 +667,21 @@ async function loadProfile() {
     if (field) field.value = value;
   }
 }
+
+clearProfileButton?.addEventListener("click", async () => {
+  if (!window.confirm("¿Borrar todo tu perfil guardado localmente? Esto no borra .env, secretos ni conversaciones, solo .jarvis-profile.json.")) return;
+  profileStatus.textContent = "Borrando…";
+  try {
+    await postJson("/api/profile", { clear: true });
+    profileForm.reset();
+    for (const field of profileForm.elements) {
+      if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.value = "";
+    }
+    profileStatus.textContent = "Perfil borrado. No queda memoria personal guardada.";
+  } catch (error) {
+    profileStatus.textContent = error instanceof Error ? error.message : "No pude borrar el perfil.";
+  }
+});
 
 profileForm.addEventListener("submit", async (event) => {
   event.preventDefault();

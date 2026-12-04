@@ -166,3 +166,6 @@ body{background:radial-gradient(ellipse at 50% 42%,#0a1620 0,#070d13 48%,#04070b
 .core.edm .core-center,.core.edm.listening .core-center{animation:edmGlow .55s ease-in-out infinite!important}
 #talk.edm-press{transform:scale(.94)}
 @media(prefers-reduced-motion:reduce){.core.edm,.core.edm::before,.core.edm::after,.core.edm .core-center{animation:none!important;transform:none!important}}
+/* Botón Borrar todo (perfil) */
+.danger-button{border-color:#713b49!important;background:#2a161d!important;color:#ffbac6!important}
+.danger-button:hover{background:#3a1f29!important;border-color:#a34c5d!important}
