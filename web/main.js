@@ -3,6 +3,8 @@ let status = "idle";
 let voiceEnabled = true;
 let recorder = null;
 let recordingChunks = [];
+let fastModel = "qwen3:0.6b";
+let researchModel = "qwen3.5:4b";
 
 const core = document.querySelector("#core");
 const stateLabel = document.querySelector("#state");
@@ -34,8 +36,8 @@ updateClock();
 setInterval(updateClock, 1000);
 
 fetch("/api/health", { cache: "no-store" }).then((response) => response.json()).then(({ models, services }) => {
-  if (models?.normal) document.querySelector("#fast-model").textContent = models.normal;
-  if (models?.investigacion) document.querySelector("#research-model").textContent = models.investigacion;
+  if (models?.normal) { fastModel = models.normal; document.querySelector("#fast-model").textContent = models.normal; }
+  if (models?.investigacion) { researchModel = models.investigacion; document.querySelector("#research-model").textContent = models.investigacion; }
   const ready = services?.ollama !== false;
   document.querySelector("#system-state").textContent = ready ? "LISTO" : "REVISAR";
   document.querySelector("#top-status-label").textContent = ready ? "OLLAMA" : "OLLAMA SIN CONEXIÓN";
@@ -163,6 +165,7 @@ try {
 
 function setStatus(next) {
   status = next;
+  document.body.dataset.status = next;
   core.classList.toggle("active", next !== "idle");
   core.classList.toggle("speaking", next === "speaking");
   core.classList.toggle("listening", next === "recording");
@@ -405,6 +408,12 @@ function renderMessages() {
       copyButton.textContent = "Copiar";
       copyButton.addEventListener("click", () => void copyMessage(message, copyButton));
       actions.append(exportButton, copyButton);
+      if (message.elapsed) {
+        const meta = document.createElement("span");
+        meta.className = "message-meta";
+        meta.textContent = `${message.model || fastModel} · ${formatElapsed(message.elapsed)}`;
+        actions.append(meta);
+      }
       row.append(actions);
     }
     list.append(row);
@@ -412,7 +421,7 @@ function renderMessages() {
   const hasMessages = messages.length > 0;
   list.hidden = !hasMessages;
   empty.hidden = hasMessages;
-  count.textContent = hasMessages ? `${messages.length} mensajes` : "Aún vacía";
+  count.textContent = hasMessages ? `${messages.length} ${messages.length === 1 ? "mensaje" : "mensajes"}` : "Aún vacía";
   const conversationBody = document.querySelector(".conversation-body");
   conversationBody.scrollTop = conversationBody.scrollHeight;
 }
@@ -436,6 +445,10 @@ async function copyMessage(message, button) {
   } catch {
     showError("No pude copiar la respuesta. Selecciónala y cópiala manualmente.");
   }
+}
+
+function formatElapsed(seconds) {
+  return `${new Intl.NumberFormat("es-MX", { maximumFractionDigits: 1 }).format(seconds)} s`;
 }
 
 function suggestedDocxName(prompt, answer = "") {
@@ -551,19 +564,22 @@ async function send(rawText) {
   messages.push({ role: "user", content: text });
   renderMessages();
   setStatus("thinking");
+  const startedAt = performance.now();
   const useStream = !researchMode.checked && !documentMode.checked;
   try {
     let answer = "";
     let sources = [];
     if (useStream) {
-      const assistantMessage = { role: "assistant", content: "", sources: [], filename: suggestedDocxName(text, "") };
+      const assistantMessage = { role: "assistant", content: "", sources: [], filename: suggestedDocxName(text, ""), model: fastModel };
       messages.push(assistantMessage);
       renderMessages();
       answer = await streamChat("/api/chat-stream", { messages: messages.slice(0, -1) }, (partial) => {
         assistantMessage.content = partial;
         renderMessages();
       });
+      assistantMessage.elapsed = (performance.now() - startedAt) / 1000;
       assistantMessage.filename = suggestedDocxName(text, answer);
+      renderMessages();
     } else {
       const result = await postJson("/api/chat", {
         messages: messages.filter((m) => m.role === "user" || m.role === "assistant"),
@@ -572,9 +588,10 @@ async function send(rawText) {
       });
       answer = result.answer;
       sources = result.sources || [];
-      messages.push({ role: "assistant", content: answer, sources, filename: suggestedDocxName(text, answer) });
+      messages.push({ role: "assistant", content: answer, sources, filename: suggestedDocxName(text, answer), model: result.model || (researchMode.checked ? researchModel : fastModel), elapsed: (performance.now() - startedAt) / 1000 });
       renderMessages();
     }
+    if (!answer.trim()) throw new Error("Jarvis no devolvió texto. Intenta de nuevo.");
     const assistantMessage = messages[messages.length - 1];
     if (sources.length && !assistantMessage.sources?.length) { assistantMessage.sources = sources; renderMessages(); }
     if (documentMode.checked) await downloadAsWord(assistantMessage);
@@ -588,7 +605,10 @@ async function send(rawText) {
       }
     }
   } catch (error) {
+    const last = messages[messages.length - 1];
+    if (last?.role === "assistant" && !last.content) messages.pop();
     showError(error instanceof Error ? error.message : "Jarvis no pudo responder.");
+    renderMessages();
   } finally {
     setStatus("idle");
   }
@@ -690,6 +710,25 @@ composer.addEventListener("submit", (event) => {
   event.preventDefault();
   void send(draft.value);
 });
+
+for (const button of document.querySelectorAll(".quick-prompt")) {
+  button.addEventListener("click", () => {
+    const mode = button.dataset.mode || "chat";
+    if (mode === "document") {
+      documentMode.checked = true;
+      documentMode.dispatchEvent(new Event("change"));
+    } else {
+      if (documentMode.checked) {
+        documentMode.checked = false;
+        documentMode.dispatchEvent(new Event("change"));
+      }
+      researchMode.checked = mode === "research";
+    }
+    draft.value = button.dataset.prompt || "";
+    draft.dispatchEvent(new Event("input"));
+    draft.focus();
+  });
+}
 
 whatsappForm.addEventListener("submit", (event) => {
   event.preventDefault();

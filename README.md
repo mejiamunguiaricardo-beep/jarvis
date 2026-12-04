@@ -79,7 +79,7 @@ Abre Jarvis con `~/Descargas/jarvis/abrir_jarvis.sh`. La página está en `http:
 
 Activa **Crear documento** para usar el modelo de investigación, consultar SearXNG y generar un informe con portada, secciones, tabla cuando sea útil y referencias. Cuando termina, Jarvis guarda un `.docx` en `~/Descargas`; si el nombre ya existe, crea otro sin reemplazarlo. El interruptor usa búsqueda web automáticamente. Si la búsqueda no responde, Jarvis deja claro que el texto no tiene fuentes verificables.
 
-Las respuestas usan Markdown seguro en la interfaz: se renderizan títulos, listas, tablas, código y enlaces. Cada respuesta de Jarvis permite copiar el texto o guardarlo manualmente como Word. El botón **Limpiar** elimina solo la conversación de la pestaña actual.
+Las respuestas usan Markdown seguro en la interfaz: se renderizan títulos, listas, tablas, código y enlaces. Cada respuesta de Jarvis permite copiar el texto o guardarlo manualmente como Word. El botón **Limpiar** elimina solo la conversación de la pestaña actual. La pantalla vacía ofrece sugerencias rápidas (resumen, explicación, investigación y documento) y cada respuesta indica el modelo y el tiempo empleado.
 
 ### Jarvis Agente y memoria
 

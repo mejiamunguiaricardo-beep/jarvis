@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#070d13" />
     <title>Jarvis MK 2 · Asistente local</title>
-    <link rel="stylesheet" href="/src/style.css?v=8" />
-    <script src="/main.js?v=10" defer></script>
+    <link rel="stylesheet" href="/src/style.css?v=9" />
+    <script src="/main.js?v=11" defer></script>
   </head>
   <body>
     <div class="dashboard">
@@ -90,7 +90,7 @@
             <div class="core-coordinates coordinate-right">CORE <b>ONLINE</b></div>
           </section>
           <div class="stage-brand"><h1>J.A.R.V.I.S</h1><p>MARK II · ASISTENTE PERSONAL</p></div>
-          <div class="state-badge"><i></i><span id="state">LISTO</span></div>
+          <div class="state-badge"><i></i><span id="state" aria-live="polite">LISTO</span></div>
           <p class="hint">Estoy listo. Habla o escribe para comenzar.</p>
           <p id="error" class="error" role="alert" hidden></p>
           <div class="controls">
@@ -107,7 +107,17 @@
           </div>
           <div class="conversation-body">
             <ul id="messages" hidden></ul>
-            <p id="empty" class="empty"><span class="empty-orb">✦</span><strong>Canal listo</strong><span>Tu conversación aparecerá aquí.</span></p>
+            <div id="empty" class="empty">
+              <span class="empty-orb">✦</span>
+              <strong>Canal listo</strong>
+              <span class="empty-sub">Escribe, habla o elige una sugerencia.</span>
+              <div class="quick-prompts" aria-label="Sugerencias para empezar">
+                <button class="quick-prompt" type="button" data-prompt="Resume el proyecto Jarvis en 5 puntos clave.">Resume el proyecto</button>
+                <button class="quick-prompt" type="button" data-prompt="Explícame qué es la programación orientada a objetos con un ejemplo.">Explícame un tema</button>
+                <button class="quick-prompt" type="button" data-prompt="Investiga en la web las novedades de la inteligencia artificial y cita las fuentes." data-mode="research">Investiga en la web</button>
+                <button class="quick-prompt" type="button" data-prompt="Crea un documento con técnicas de estudio eficaces." data-mode="document">Crea un documento</button>
+              </div>
+            </div>
             <div id="messages-end"></div>
           </div>
           <form id="composer" class="composer">

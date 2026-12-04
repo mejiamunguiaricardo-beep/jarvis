@@ -28,7 +28,8 @@
 
 ## `web/` — quirks
 
-- Se sirve **`index.html` + `main.js`** (`/main.js?v=10`, defer) + `web/src/style.css` (`/src/style.css?v=8`), sin compilación; **no `web/dist`**; JS real `web/main.js`. 
+- Se sirve **`index.html` + `main.js`** (`/main.js?v=11`, defer) + `web/src/style.css` (`/src/style.css?v=9`), sin compilación; **no `web/dist`**; JS real `web/main.js`. 
+- **UI MK 2:** estado vacío con sugerencias rápidas (`.quick-prompt`, activan investigación/documento), metadatos de modelo y tiempo por respuesta (`.message-meta`), indicador de pensamiento (`body[data-status="thinking"]`, `.message-copy:empty::after`), pulido de foco/scrollbars y ajuste móvil del escenario.
 - **Scaffolding Vite/React/TS eliminado** (basura no usada): sin `web/src/main.tsx`, `web/vite.config.ts`, `web/tsconfig.json`, `web/dist`, `web/node_modules`, `web/package-lock.json`; `web/package.json` (`jarvis-web`) solo `npm run check`/`build`=`node --check main.js`, sin deps. `web/src/style.css` **sí** se usa. 
 - **`npm run build` NO Vite:** `check`=`node --check main.js`, `build`=`npm run check`. No `tsc`, tests. (README `cd web && npm run build`.) 
 - Vite dev no es flujo soportado; no hay `web/vite.config.ts`. 
