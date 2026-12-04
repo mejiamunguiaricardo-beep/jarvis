@@ -145,7 +145,7 @@ SearXNG consulta motores externos.
 ## Verificación
 
 ```bash
-python -m compileall -q jarvis run_web.py run_jarvis.py
+python -m compileall -q jarvis run_web.py run_jarvis.py run_agent.py
 python -m unittest discover -s tests -v
 node --check web/main.js          # o cd web && npm run build
 curl -fsS http://127.0.0.1:8014/api/health

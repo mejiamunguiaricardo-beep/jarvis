@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: '24'
       - name: Sintaxis Python
-        run: python -m compileall -q jarvis run_web.py run_jarvis.py
+        run: python -m compileall -q jarvis run_web.py run_jarvis.py run_agent.py
       - name: Sintaxis JS
         run: node --check web/main.js
       - name: Tests
