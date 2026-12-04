@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#070d13" />
     <title>Jarvis · Asistente local</title>
     <link rel="stylesheet" href="/src/style.css?v=7" />
-    <script src="/main.js?v=9" defer></script>
+    <script src="/main.js?v=10" defer></script>
   </head>
   <body>
     <div class="dashboard">
@@ -60,6 +60,7 @@
               <label for="profile-preferences">Cómo prefieres que te explique</label>
               <textarea id="profile-preferences" name="preferences" maxlength="500" rows="2" placeholder="Ej. paso a paso y con ejemplos"></textarea>
               <button class="mini-button" type="submit">Guardar perfil</button>
+              <button id="test-voice" class="mini-button" type="button">Probar voz JARVIS</button>
               <button id="clear-profile" class="mini-button danger-button" type="button">Borrar todo</button>
               <small id="profile-status" aria-live="polite">Tú eliges qué guardar.</small>
             </form>

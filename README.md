@@ -71,6 +71,8 @@ La página de Jarvis usa Ollama en `localhost` para responder y Faster-Whisper p
 
 La clave de Fish Audio se guarda como `FISH_API_KEY=...` en `.env`, dentro de la carpeta del proyecto. Nunca la pongas en el frontend ni la compartas. `JARVIS_TTS=local` evita enviar texto a Fish.
 
+En **Mi perfil** hay un botón **Probar voz JARVIS** para escucharla sin enviar un mensaje. Las respuestas largas se leen hasta 3600 caracteres en lugar de quedarse en silencio.
+
 Abre Jarvis con `~/Descargas/jarvis/abrir_jarvis.sh`. La página está en `http://127.0.0.1:8014`. El modo normal usa el modelo configurado en `JARVIS_FAST_MODEL` y el modo investigación usa `JARVIS_RESEARCH_MODEL`; ambos deben estar descargados en Ollama. En investigación, Jarvis busca la pregunta más reciente en la instancia local de SearXNG configurada en `SEARXNG_URL` y muestra los enlaces de las fuentes. El perfil personal se guarda en `.jarvis-profile.json` y se añade al contexto de Ollama; la conversación sigue siendo temporal. El micrófono y los modelos se procesan localmente; SearXNG consulta motores de búsqueda externos. La sección de WhatsApp abre un chat oficial `wa.me` con el mensaje prellenado para que el usuario lo revise y lo envíe manualmente.
 
 ### Crear documentos Word

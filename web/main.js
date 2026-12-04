@@ -15,6 +15,7 @@ const whatsappForm = document.querySelector("#whatsapp-form");
 const profileForm = document.querySelector("#profile-form");
 const profileStatus = document.querySelector("#profile-status");
 const clearProfileButton = document.querySelector("#clear-profile");
+const testVoiceButton = document.querySelector("#test-voice");
 const composer = document.querySelector("#composer");
 const draft = document.querySelector("#draft");
 const sendButton = document.querySelector("#send");
@@ -577,11 +578,11 @@ async function send(rawText) {
     const assistantMessage = messages[messages.length - 1];
     if (sources.length && !assistantMessage.sources?.length) { assistantMessage.sources = sources; renderMessages(); }
     if (documentMode.checked) await downloadAsWord(assistantMessage);
-    const spokenAnswer = makeSpeechText(answer);
-    if (voiceEnabled && !documentMode.checked && spokenAnswer.length <= 3600) {
+    const spokenAnswer = makeSpeechText(answer).slice(0, 3600);
+    if (voiceEnabled && !documentMode.checked && spokenAnswer) {
       setStatus("speaking");
       try {
-        if (spokenAnswer) await playVoice(spokenAnswer);
+        await playVoice(spokenAnswer);
       } catch (error) {
         showError(error instanceof Error ? `La respuesta está lista, pero no pude reproducir la voz: ${error.message}` : "La respuesta está lista, pero no pude reproducir la voz.");
       }
@@ -725,6 +726,21 @@ clearProfileButton?.addEventListener("click", async () => {
     profileStatus.textContent = "Perfil borrado. No queda memoria personal guardada.";
   } catch (error) {
     profileStatus.textContent = error instanceof Error ? error.message : "No pude borrar el perfil.";
+  }
+});
+
+testVoiceButton?.addEventListener("click", async () => {
+  const previous = profileStatus.textContent;
+  testVoiceButton.disabled = true;
+  profileStatus.textContent = "Reproduciendo voz JARVIS…";
+  try {
+    await playVoice("Buenas noches, señor. Todos los sistemas están operativos. ¿En qué puedo ayudarle?");
+    profileStatus.textContent = "Voz JARVIS reproducida.";
+  } catch (error) {
+    profileStatus.textContent = error instanceof Error ? error.message : "No pude reproducir la voz.";
+  } finally {
+    testVoiceButton.disabled = false;
+    window.setTimeout(() => { profileStatus.textContent = previous; }, 4000);
   }
 });
 
