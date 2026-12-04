@@ -23,6 +23,9 @@ MEMORY_FILE = PROJECT_ROOT / ".jarvis-memory.json"
 HASH_DIM = 512
 MEMORY_LOCK = threading.RLock()
 _TOKEN_RE = re.compile(r"[0-9a-záéíóúüñ]+", re.UNICODE)
+_OLLAMA_AVAILABLE: bool | None = None
+_OLLAMA_CHECKED_AT = 0.0
+_OLLAMA_FAILURE_TTL = 60.0
 
 
 def _normalize(vector: list[float]) -> list[float]:
@@ -62,7 +65,7 @@ def _ollama_embedding(text: str, url: str, model: str, keep_alive: str) -> list[
             method="POST",
         )
         try:
-            with urllib.request.urlopen(request, timeout=10) as response:
+            with urllib.request.urlopen(request, timeout=5) as response:
                 data = json.loads(response.read())
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError, OSError) as exc:
             last_error = exc
@@ -89,18 +92,22 @@ class Embedder:
             }
         self.enabled = enabled
         self.keep_alive = os.getenv("JARVIS_OLLAMA_KEEP_ALIVE") or "5m"
-        self._ollama_ok: bool | None = None
 
     def embed(self, text: str) -> list[float]:
-        if self.enabled and self._ollama_ok is not False:
-            try:
-                vector = _ollama_embedding(text, self.url, self.model, self.keep_alive)
-            except RuntimeError:
-                self._ollama_ok = False
-            else:
-                self._ollama_ok = True
-                return vector
-        return hashing_embed(text)
+        global _OLLAMA_AVAILABLE, _OLLAMA_CHECKED_AT
+        if not self.enabled:
+            return hashing_embed(text)
+        now = time.monotonic()
+        if _OLLAMA_AVAILABLE is False and now - _OLLAMA_CHECKED_AT < _OLLAMA_FAILURE_TTL:
+            return hashing_embed(text)
+        try:
+            vector = _ollama_embedding(text, self.url, self.model, self.keep_alive)
+        except RuntimeError:
+            _OLLAMA_AVAILABLE = False
+            _OLLAMA_CHECKED_AT = now
+            return hashing_embed(text)
+        _OLLAMA_AVAILABLE = True
+        return vector
 
 
 def _cosine(left: list[float], right: list[float]) -> float:
