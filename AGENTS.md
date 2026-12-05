@@ -3,7 +3,7 @@
 ## Qué es
 
 - **Jarvis MK 2 · Nivel 1 + Jarvis Agente**: asistente de voz **local-first** en Python (`~/Descargas/jarvis`, `README.md`). Español. Audio + STT locales; LLM vía **Ollama** en localhost; grabaciones en memoria (CLI) / temporales `ffmpeg` borradas (web). **Voz web = JARVIS de Iron Man vía Fish Audio** (`FISH_API_KEY`) con **respaldo local** Piper/espeak-ng (WAV, sin API key). `JARVIS_TTS=auto` prefiere Fish; `local` fuerza Piper/espeak; `off` desactiva.
-- **Repositorio git propio** (`.git`, rama `main`, remote `origin` → `https://github.com/mejiamunguiaricardo-beep/jarvis`, público). No es paquete instalable; **sí hay `pyproject.toml`** con configuración de **ruff/pytest/mypy** (herramientas de desarrollo), **tests** (`tests/`, `unittest`) y **CI** (`.github/workflows/ci.yml`).
+- **Repositorio git propio** (`.git`, rama `main`, remote `origin` → `https://github.com/mejiamunguiaricardo-beep/jarvis`, público, **licencia MIT** en `LICENSE`). No es paquete instalable; **sí hay `pyproject.toml`** con configuración de **ruff/pytest/mypy** (herramientas de desarrollo), **tests** (`tests/`, `unittest`) y **CI** (`.github/workflows/ci.yml`).
 - **Verificación**: `python -m compileall -q jarvis run_web.py run_jarvis.py run_agent.py`, `node --check web/main.js`, `python -m unittest discover -s tests -v`, `ruff check .`, `python -m pytest -q`, `mypy`, `npm run build` en `web/`, `python run_jarvis.py`, `python run_web.py`, `GET /api/health`. (CI ejecuta compileall, node, ruff y unittest.)
 
 ## Entrypoints

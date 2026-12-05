@@ -1,5 +1,7 @@
 # Jarvis MK 2 · Nivel 1
 
+**Código abierto bajo licencia [MIT](LICENSE).**
+
 Asistente de voz con push-to-talk y proveedores intercambiables. El audio y el STT corren localmente; el LLM usa Ollama en `localhost`. Las grabaciones solo viven en memoria y no se guardan en disco.
 
 ## Preparación (Linux)
@@ -129,3 +131,9 @@ podman-compose up -d
 ```
 
 Comprueba que la instancia responda en `http://127.0.0.1:8080`. Después abre Jarvis, activa **Modo investigación** y pregunta algo. El archivo `settings.yml` de esta carpeta ya habilita el formato JSON que usa Jarvis. Cuando Podman Compose y el `.env` existan, el lanzador intentará iniciar SearXNG automáticamente.
+
+## Licencia
+
+Jarvis MK 2 se distribuye bajo la licencia **MIT**. Puedes usar, copiar, modificar, fusionar, publicar, distribuir, sublicenciar y vender el software, siempre que conserves el aviso de copyright y la licencia. El software se entrega **sin garantía**.
+
+Consulta [`LICENSE`](LICENSE) para el texto completo.
