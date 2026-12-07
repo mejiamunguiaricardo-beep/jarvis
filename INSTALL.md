@@ -141,6 +141,10 @@ python run_web.py                   # http://127.0.0.1:8014
 4. Si SearXNG no responde → error / sin fuentes; `document_mode` tolera vacío. 
 SearXNG consulta motores externos. 
 
+## Respuesta directa (preguntas rápidas)
+
+Activa **Respuesta directa** en la sección Herramientas (o envía `"brief": true` a `/api/chat`). Jarvis responde solo el dato exacto, en una línea, sin contexto ni explicaciones, usando el modelo de investigación (`JARVIS_RESEARCH_MODEL`, por defecto 4B) para mayor precisión. Ejemplo: «¿Cuándo se descubrió América?» → «12 de octubre de 1492». No se combina con **Crear documento**; con **Investigación web** mantiene los enlaces de las fuentes, pero sin explicación.
+
 ## Voz (JARVIS de Iron Man + respaldo local)
 
 - **Web:** micrófono + `ffmpeg` para STT; `POST /api/speak` usa **Fish Audio** (voz JARVIS de Iron Man) si hay `FISH_API_KEY`, y devuelve **MP3**. Si no hay clave o Fish falla, usa **Piper** (`PIPER_VOICE`/`PIPER_BIN`) o **espeak-ng** y devuelve **WAV**. `JARVIS_TTS=auto|fish|local|piper|espeak|off`. Fish **consume créditos**; `local` evita la nube. 

@@ -13,6 +13,7 @@ const talkButton = document.querySelector("#talk");
 const voiceButton = document.querySelector("#voice");
 const researchMode = document.querySelector("#research-mode");
 const documentMode = document.querySelector("#document-mode");
+const briefMode = document.querySelector("#brief-mode");
 const whatsappForm = document.querySelector("#whatsapp-form");
 const profileForm = document.querySelector("#profile-form");
 const profileStatus = document.querySelector("#profile-status");
@@ -565,7 +566,7 @@ async function send(rawText) {
   renderMessages();
   setStatus("thinking");
   const startedAt = performance.now();
-  const useStream = !researchMode.checked && !documentMode.checked;
+  const useStream = !researchMode.checked && !documentMode.checked && !briefMode.checked;
   try {
     let answer = "";
     let sources = [];
@@ -573,7 +574,7 @@ async function send(rawText) {
       const assistantMessage = { role: "assistant", content: "", sources: [], filename: suggestedDocxName(text, ""), model: fastModel };
       messages.push(assistantMessage);
       renderMessages();
-      answer = await streamChat("/api/chat-stream", { messages: messages.slice(0, -1) }, (partial) => {
+      answer = await streamChat("/api/chat-stream", { messages: messages.slice(0, -1), brief: briefMode.checked }, (partial) => {
         assistantMessage.content = partial;
         renderMessages();
       });
@@ -585,6 +586,7 @@ async function send(rawText) {
         messages: messages.filter((m) => m.role === "user" || m.role === "assistant"),
         research: researchMode.checked,
         document_mode: documentMode.checked,
+        brief: briefMode.checked,
       });
       answer = result.answer;
       sources = result.sources || [];
@@ -615,18 +617,29 @@ async function send(rawText) {
 }
 
 let researchBeforeDocumentMode = false;
+
+function syncComposerPlaceholder() {
+  if (documentMode.checked) draft.placeholder = "Describe el documento que quieres crear…";
+  else if (briefMode.checked) draft.placeholder = "Pregunta rápida: solo quiero el dato…";
+  else draft.placeholder = "Escribe un mensaje…";
+}
+
 documentMode.addEventListener("change", () => {
   if (documentMode.checked) {
     researchBeforeDocumentMode = researchMode.checked;
     researchMode.checked = true;
     researchMode.disabled = true;
-    draft.placeholder = "Describe el documento que quieres crear…";
+    briefMode.checked = false;
+    briefMode.disabled = true;
   } else {
     researchMode.disabled = false;
     researchMode.checked = researchBeforeDocumentMode;
-    draft.placeholder = "Escribe un mensaje…";
+    briefMode.disabled = false;
   }
+  syncComposerPlaceholder();
 });
+
+briefMode.addEventListener("change", syncComposerPlaceholder);
 
 clearChatButton.addEventListener("click", () => {
   messages.splice(0, messages.length);
@@ -723,7 +736,9 @@ for (const button of document.querySelectorAll(".quick-prompt")) {
         documentMode.dispatchEvent(new Event("change"));
       }
       researchMode.checked = mode === "research";
+      briefMode.checked = false;
     }
+    syncComposerPlaceholder();
     draft.value = button.dataset.prompt || "";
     draft.dispatchEvent(new Event("input"));
     draft.focus();

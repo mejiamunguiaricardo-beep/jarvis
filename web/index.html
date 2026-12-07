@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#070d13" />
     <title>Jarvis MK 2 · Asistente local</title>
     <link rel="stylesheet" href="/src/style.css?v=9" />
-    <script src="/main.js?v=11" defer></script>
+    <script src="/main.js?v=12" defer></script>
   </head>
   <body>
     <div class="dashboard">
@@ -31,6 +31,12 @@
           </section>
 
           <p class="section-label section-gap">HERRAMIENTAS</p>
+          <label class="tool-card research-toggle">
+            <span class="tool-icon">↯</span>
+            <span class="toggle-copy"><strong>Respuesta directa</strong><small>Solo el dato, sin explicaciones</small></span>
+            <input id="brief-mode" type="checkbox" aria-label="Activar respuestas directas" />
+            <span class="toggle-track" aria-hidden="true"><span></span></span>
+          </label>
           <label class="tool-card research-toggle">
             <span class="tool-icon">⌕</span>
             <span class="toggle-copy"><strong>Investigación web</strong><small>SearXNG + modelo 4B</small></span>
