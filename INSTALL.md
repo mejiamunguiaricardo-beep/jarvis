@@ -143,7 +143,7 @@ SearXNG consulta motores externos.
 
 ## Respuesta directa (preguntas rápidas)
 
-Activa **Respuesta directa** en la sección Herramientas (o envía `"brief": true` a `/api/chat`). Jarvis responde solo el dato exacto, en una línea, sin contexto ni explicaciones, usando el modelo de investigación (`JARVIS_RESEARCH_MODEL`, por defecto 4B) para mayor precisión. Ejemplo: «¿Cuándo se descubrió América?» → «12 de octubre de 1492». No se combina con **Crear documento**; con **Investigación web** mantiene los enlaces de las fuentes, pero sin explicación.
+Activa **Respuesta directa** en la sección Herramientas (o envía `"brief": true` a `/api/chat`). Jarvis responde solo el dato exacto, en una línea, sin contexto ni explicaciones, usando el modelo de investigación (`JARVIS_RESEARCH_MODEL`, por defecto 4B) para mayor precisión. Ejemplo: «¿Cuándo se descubrió América?» → «12 de octubre de 1492». Las cuentas (`17 × 24`, `15% de 200`, `√144`, `2^10`) se resuelven con la **calculadora local** `jarvis/calc.py`, sin modelo y sin errores de redondeo. No se combina con **Crear documento**; con **Investigación web** mantiene los enlaces de las fuentes, pero sin explicación.
 
 ## Voz (JARVIS de Iron Man + respaldo local)
 

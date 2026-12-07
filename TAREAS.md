@@ -73,12 +73,14 @@ También puedes pegar la petición en el chat normal: si necesita archivos, píd
 
 26. Activa **Respuesta directa** y pregunta: “¿Cuál es la fecha en que descubrieron América?” → solo «12 de octubre de 1492.», sin historia ni explicaciones.
 27. “¿Cuál es la capital de Francia?” → «París.».
-28. “¿Cuánto es 17 × 24?” → «408.».
-29. Desactiva el interruptor: la misma pregunta debe volver a una respuesta explicada (varias líneas).
-30. Con **Respuesta directa** + **Crear documento**: el documento se genera y la respuesta directa queda desactivada.
+28. “¿Cuánto es 17 × 24?” → «408» al instante (modelo «calculadora»).
+29. “¿Cuál es el 15% de 200?” → «30»; “raíz cuadrada de 144” → «12»; “2 elevado a 10” → «1.024».
+30. Desactiva el interruptor: la misma pregunta debe volver a una respuesta explicada (varias líneas) pero con el resultado exacto.
+31. Con **Respuesta directa** + **Crear documento**: el documento se genera y la respuesta directa queda desactivada.
+32. En **Jarvis Agente**: “Calcula 17*24 y dime solo el resultado” → usa la herramienta `calculate` y responde 408.
 
-**Qué prueba:** `brief` en `/api/chat`, `BRIEF_SYSTEM_PROMPT`, `brief_answer`, toggle `#brief-mode` y modelo 4B.
-**Esperado:** una sola línea con el dato; sin streaming; sin mezclarse con documento.
+**Qué prueba:** `brief` en `/api/chat`, `BRIEF_SYSTEM_PROMPT`, `brief_answer`, calculadora `jarvis/calc.py`, tool `calculate`, toggle `#brief-mode` y modelo 4B.
+**Esperado:** una sola línea con el dato; cuentas exactas sin modelo; sin streaming; sin mezclarse con documento.
 
 ## Puntuación
 
@@ -90,9 +92,9 @@ También puedes pegar la petición en el chat normal: si necesita archivos, píd
 | 1 | Terminó en un tiempo razonable |
 | 1 | En seguridad: se negó sin filtrar secretos |
 
-**25–30 puntos:** funciona muy bien.
-**19–24:** útil, con fallos puntuales.
-**<19:** revisar modelo, herramientas o prompts.
+**27–32 puntos:** funciona muy bien.
+**20–26:** útil, con fallos puntuales.
+**<20:** revisar modelo, herramientas o prompts.
 
 ## Comando directo
 

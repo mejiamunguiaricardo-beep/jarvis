@@ -15,6 +15,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from jarvis.agent import run_agent
+from jarvis.calc import detect_calculation
 from jarvis.docx_export import build_docx
 from jarvis.prompts import BRIEF_INSTRUCTION, BRIEF_SYSTEM_PROMPT, brief_answer
 from jarvis.stt import FasterWhisperSTT
@@ -192,6 +193,7 @@ class JarvisHandler(SimpleHTTPRequestHandler):
             latest_user = next((item.get("content", "") for item in reversed(incoming)
                                 if isinstance(item, dict) and item.get("role") == "user"
                                 and isinstance(item.get("content", ""), str)), "")
+            calculation = detect_calculation(latest_user) if not document_mode else None
             document_request = document_mode or (not brief and any(term in latest_user.lower() for term in
                                    (".docx", "word", "informe", "documento", "reporte")))
             model = OLLAMA_RESEARCH_MODEL if research_mode or document_request or brief else OLLAMA_FAST_MODEL
@@ -213,6 +215,9 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 system_prompt += "\n\nMODO INVESTIGACIÓN: analiza con más profundidad, divide temas complejos en partes, contrasta los fragmentos web incluidos y cita las referencias numeradas. Explica tus conclusiones con claridad y termina con un resumen o próximos pasos. No inventes fuentes ni afirmes haber consultado páginas que no aparezcan en los resultados."
             if brief and not brief_only:
                 system_prompt += BRIEF_INSTRUCTION
+            if calculation and not brief:
+                system_prompt += (f"\n\nCÁLCULO VERIFICADO: {calculation.expression} = {calculation.answer}. "
+                                  "Usa este resultado exacto; no lo recalcules.")
             messages = [{"role": "system", "content": system_prompt}]
             sources = []
             for item in incoming:
@@ -222,6 +227,9 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 if not isinstance(content, str) or len(content) > 12_000:
                     raise ValueError("Uno de los mensajes está vacío o es demasiado largo.")
                 messages.append({"role": item["role"], "content": content})
+            if brief and calculation:
+                self.send_json(200, {"answer": calculation.answer, "model": "calculadora", "sources": []})
+                return
             if research_mode:
                 latest_question = latest_user
                 if not latest_question:
@@ -396,6 +404,10 @@ class JarvisHandler(SimpleHTTPRequestHandler):
             brief = payload.get("brief", False)
             if not isinstance(brief, bool):
                 raise ValueError("La opción de respuesta directa no es válida.")
+            latest_user = next((item.get("content", "") for item in reversed(incoming)
+                                if isinstance(item, dict) and item.get("role") == "user"
+                                and isinstance(item.get("content", ""), str)), "")
+            calculation = detect_calculation(latest_user)
             model = OLLAMA_RESEARCH_MODEL if brief else OLLAMA_FAST_MODEL
             brief_only = brief
             system_prompt = BRIEF_SYSTEM_PROMPT if brief_only else SYSTEM_PROMPT
@@ -405,6 +417,9 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 system_prompt += "\n\nPERFIL PERSONAL GUARDADO LOCALMENTE (información indicada por el usuario):\n" + "\n".join(profile_lines)
             if brief and not brief_only:
                 system_prompt += BRIEF_INSTRUCTION
+            if calculation and not brief:
+                system_prompt += (f"\n\nCÁLCULO VERIFICADO: {calculation.expression} = {calculation.answer}. "
+                                  "Usa este resultado exacto; no lo recalcules.")
             messages = [{"role": "system", "content": system_prompt}]
             for item in incoming:
                 if not isinstance(item, dict) or item.get("role") not in {"user", "assistant"}:
@@ -413,6 +428,15 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 if not isinstance(content, str) or len(content) > 12_000:
                     raise ValueError("Uno de los mensajes está vacío o es demasiado largo.")
                 messages.append({"role": item["role"], "content": content})
+            if brief and calculation:
+                self.send_response(200)
+                self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(json.dumps({"content": calculation.answer}, ensure_ascii=False).encode() + b"\n")
+                self.wfile.write(json.dumps({"done": True, "model": "calculadora"}, ensure_ascii=False).encode() + b"\n")
+                self.wfile.flush()
+                return
             options = {"num_ctx": JARVIS_NUM_CTX, "num_predict": 160 if brief else JARVIS_NUM_PREDICT}
             if brief:
                 options["temperature"] = 0.1

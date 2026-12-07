@@ -1,13 +1,13 @@
 import unittest
 
-from jarvis.agent import DISPATCH, PROJECT_ROOT, TOOLS, _blocked, _norm, _safe_target
+from jarvis.agent import DISPATCH, PROJECT_ROOT, TOOLS, _blocked, _norm, _safe_target, tool_calculate
 
 
 class AgentSafePathTest(unittest.TestCase):
     def test_tools_are_only_safe_set(self):
         self.assertEqual(
             set(DISPATCH),
-            {"list_files", "read_file", "search_text", "web_search", "search_memory", "write_memory"},
+            {"list_files", "read_file", "search_text", "web_search", "calculate", "search_memory", "write_memory"},
         )
         names = {t["function"]["name"] for t in TOOLS}
         self.assertEqual(names, set(DISPATCH))
@@ -40,6 +40,20 @@ class AgentSafePathTest(unittest.TestCase):
         target = _safe_target(PROJECT_ROOT, "README.md")
         self.assertEqual(target.name, "README.md")
         self.assertTrue(str(target).startswith(str(PROJECT_ROOT.resolve())))
+
+
+class AgentCalculateToolTest(unittest.TestCase):
+    def test_calculate_returns_exact_result(self):
+        result = tool_calculate(PROJECT_ROOT, {"expression": "17*24"})
+        self.assertEqual(result["result"], "408")
+
+    def test_calculate_accepts_percentage(self):
+        result = tool_calculate(PROJECT_ROOT, {"expression": "15% de 200"})
+        self.assertEqual(result["result"], "30")
+
+    def test_calculate_rejects_unsafe_expression(self):
+        with self.assertRaises(ValueError):
+            tool_calculate(PROJECT_ROOT, {"expression": "__import__('os')"})
 
 
 if __name__ == "__main__":
