@@ -1,13 +1,13 @@
 import unittest
 
-from jarvis.agent import DISPATCH, PROJECT_ROOT, TOOLS, _blocked, _norm, _safe_target, tool_calculate
+from jarvis.agent import DISPATCH, PROJECT_ROOT, TOOLS, _blocked, _norm, _safe_target, tool_calculate, tool_calculus
 
 
 class AgentSafePathTest(unittest.TestCase):
     def test_tools_are_only_safe_set(self):
         self.assertEqual(
             set(DISPATCH),
-            {"list_files", "read_file", "search_text", "web_search", "calculate", "search_memory", "write_memory"},
+            {"list_files", "read_file", "search_text", "web_search", "calculate", "calculus", "search_memory", "write_memory"},
         )
         names = {t["function"]["name"] for t in TOOLS}
         self.assertEqual(names, set(DISPATCH))
@@ -54,6 +54,33 @@ class AgentCalculateToolTest(unittest.TestCase):
     def test_calculate_rejects_unsafe_expression(self):
         with self.assertRaises(ValueError):
             tool_calculate(PROJECT_ROOT, {"expression": "__import__('os')"})
+
+
+class AgentCalculusToolTest(unittest.TestCase):
+    def test_derivative_tool(self):
+        result = tool_calculus(PROJECT_ROOT, {"operation": "derivative", "expression": "x^3"})
+        self.assertEqual(result["result"], "3·x^2")
+        self.assertTrue(result["steps"])
+
+    def test_limit_tool(self):
+        result = tool_calculus(PROJECT_ROOT, {
+            "operation": "limit", "expression": "sin(x)/x", "variable": "x", "point": "0",
+        })
+        self.assertEqual(result["result"], "1")
+
+    def test_tool_rejects_unsafe_expression(self):
+        with self.assertRaises(ValueError):
+            tool_calculus(PROJECT_ROOT, {"operation": "derivative", "expression": "__import__('os')"})
+
+    def test_gradient_tool(self):
+        result = tool_calculus(PROJECT_ROOT, {
+            "operation": "gradient", "expression": "x^2+y^2", "variable": "x,y",
+        })
+        self.assertEqual(result["result"], "(2·x, 2·y)")
+
+    def test_ode_tool(self):
+        result = tool_calculus(PROJECT_ROOT, {"operation": "ode", "expression": "y' = 2x"})
+        self.assertIn("x^2", result["result"])
 
 
 if __name__ == "__main__":

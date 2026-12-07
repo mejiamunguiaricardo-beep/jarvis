@@ -551,10 +551,10 @@ async function streamChat(path, body, onDelta) {
       let chunk;
       try { chunk = JSON.parse(line); } catch { continue; }
       if (chunk.content) { answer += chunk.content; onDelta(answer); }
-      if (chunk.done) return answer;
+      if (chunk.done) return { answer, model: chunk.model || null };
     }
   }
-  return answer;
+  return { answer, model: null };
 }
 
 async function send(rawText) {
@@ -578,6 +578,8 @@ async function send(rawText) {
         assistantMessage.content = partial;
         renderMessages();
       });
+      if (answer.model) assistantMessage.model = answer.model;
+      answer = answer.answer;
       assistantMessage.elapsed = (performance.now() - startedAt) / 1000;
       assistantMessage.filename = suggestedDocxName(text, answer);
       renderMessages();

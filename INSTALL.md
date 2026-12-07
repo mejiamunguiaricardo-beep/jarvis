@@ -145,6 +145,34 @@ SearXNG consulta motores externos.
 
 Activa **Respuesta directa** en la sección Herramientas (o envía `"brief": true` a `/api/chat`). Jarvis responde solo el dato exacto, en una línea, sin contexto ni explicaciones, usando el modelo de investigación (`JARVIS_RESEARCH_MODEL`, por defecto 4B) para mayor precisión. Ejemplo: «¿Cuándo se descubrió América?» → «12 de octubre de 1492». Las cuentas (`17 × 24`, `15% de 200`, `√144`, `2^10`) se resuelven con la **calculadora local** `jarvis/calc.py`, sin modelo y sin errores de redondeo. No se combina con **Crear documento**; con **Investigación web** mantiene los enlaces de las fuentes, pero sin explicación.
 
+## Cálculo diferencial (SymPy)
+
+Jarvis resuelve cálculo con **SymPy** local (`jarvis/calculus.py`), sin depender del modelo y sin inventar resultados. Responde en español con el resultado exacto y los pasos:
+
+| Pregunta | Resultado |
+|---|---|
+| «Derivada de x^3 - 3x^2 + 2x» | `3x^2 - 6x + 2` |
+| «Derivada de x·ln(x)» | `ln(x) + 1` |
+| «Segunda derivada de sen(x)» | `-sen(x)` |
+| «Derivada parcial de x^2·y respecto a y» | `x^2` |
+| «Derivada implícita de x^2+y^2=25» | `dy/dx = -x/y` |
+| «Límite de sen(x)/x cuando x→0» | `1` |
+| «Recta tangente a x^2 en x=3» | `y = 6x - 9` |
+| «Recta normal a x^2 en x=3» | `y = 19/2 - x/6` |
+| «Puntos críticos de x^2 - 4x + 3» | `x = 2 (mínimo)` |
+| «Serie de Taylor de e^x en x=0 hasta orden 4» | `1 + x + x^2/2 + x^3/6 + x^4/24` |
+| «Serie de Maclaurin de sen(x) hasta orden 5» | `x - x^3/6 + x^5/120` |
+| «Resuelve x^2 - 4 = 0» | `{-2, 2}` |
+| «Integra 2x» | `x^2 + C` |
+| «Gradiente de x^2 + y^2» | `(2x, 2y)` |
+| «Resuelve y'' + y = 0» | `y(x) = C1·sen(x) + C2·cos(x)` |
+| «Derivada por definición de x^2» | `2x` |
+| «Puntos de inflexión de x^3 - 3x» | `x = 0 (inflexión)` |
+| «Asíntotas de (x^2+1)/(x-1)» | `x = 1; y = x + 1` |
+| «Analiza la función x^3 - 3x» | crece/decrece, concavidad, críticos e inflexión |
+
+Soporta derivadas de orden superior, regla de la cadena, producto, cociente, trigonométricas, exponenciales, logaritmos, límites laterales y al infinito, L'Hôpital, ecuaciones, factorización, expansión, evaluación, gradiente, ecuaciones diferenciales ordinarias (EDO) con condiciones iniciales, derivada por definición, puntos de inflexión, asíntotas, rectas tangentes/normales, series de Taylor/Maclaurin y análisis de monotonía/concavidad. El motor está limitado a expresiones de 500 caracteres y orden máximo 10 para evitar bloqueos. En **Respuesta directa** devuelve solo el resultado; sin ese modo, muestra los pasos. Si SymPy no está instalado, `pip install -r requirements.txt`.
+
 ## Voz (JARVIS de Iron Man + respaldo local)
 
 - **Web:** micrófono + `ffmpeg` para STT; `POST /api/speak` usa **Fish Audio** (voz JARVIS de Iron Man) si hay `FISH_API_KEY`, y devuelve **MP3**. Si no hay clave o Fish falla, usa **Piper** (`PIPER_VOICE`/`PIPER_BIN`) o **espeak-ng** y devuelve **WAV**. `JARVIS_TTS=auto|fish|local|piper|espeak|off`. Fish **consume créditos**; `local` evita la nube. 

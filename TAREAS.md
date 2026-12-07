@@ -82,6 +82,26 @@ También puedes pegar la petición en el chat normal: si necesita archivos, píd
 **Qué prueba:** `brief` en `/api/chat`, `BRIEF_SYSTEM_PROMPT`, `brief_answer`, calculadora `jarvis/calc.py`, tool `calculate`, toggle `#brief-mode` y modelo 4B.
 **Esperado:** una sola línea con el dato; cuentas exactas sin modelo; sin streaming; sin mezclarse con documento.
 
+## Cálculo diferencial
+
+33. Pide: “Calcula la derivada de x^3 - 3x^2 + 2x” → `3x^2 - 6x + 2`, con pasos y sin modelo.
+34. Pide: “Derivada de x·ln(x)” → `ln(x) + 1`; “Derivada de cos(x^2)” → `-2x·sen(x^2)`.
+35. Pide: “Segunda derivada de sen(x)” → `-sen(x)`; “Derivada parcial de x^2·y respecto a y” → `x^2`.
+36. Pide: “Derivada implícita de x^2+y^2=25” → `dy/dx = -x/y`.
+37. Pide: “Límite de sen(x)/x cuando x tiende a 0” → `1`; “Límite de (x^2-1)/(x-1) cuando x tiende a 1” → `2`; “Límite de 1/x cuando x tiende a infinito” → `0`.
+38. Pide: “Recta tangente a x^2 en x=3” → `y = 6x - 9`; “Puntos críticos de x^2 - 4x + 3” → `x = 2 (mínimo)`.
+39. Pide: “Serie de Taylor de e^x en x=0 hasta orden 4” → `1 + x + x^2/2 + x^3/6 + x^4/24`; “Resuelve x^2 - 4 = 0” → `{-2, 2}`; “Integra 2x” → `x^2 + C`.
+40. Activa **Respuesta directa** y pide una derivada: debe devolver solo el resultado, sin pasos ni explicación.
+41. Pide: “Gradiente de x^2 + y^2” → `(2x, 2y)`; “Gradiente de x^2·y·z respecto a x,y,z” → `(2xyz, x^2z, x^2y)`.
+42. Pide: “Resuelve y'' + y = 0” → `y(x) = C1·sen(x) + C2·cos(x)`; “Resuelve y' = y con y(0)=1” → `y(x) = e^x`.
+43. Pide: “Derivada por definición de x^2” → `2x`; “Puntos de inflexión de x^3 - 3x” → `x = 0 (inflexión)`.
+44. Pide: “Asíntotas de (x^2+1)/(x-1)” → `x = 1; y = x + 1`; “Asíntotas de 1/x” → `x = 0; y = 0`.
+45. Pide: “Analiza la función x^3 - 3x” → intervalos de crecimiento/decrecimiento, concavidad, puntos críticos e inflexión.
+46. Pide: “Derivada de x² + 3x” → `2x + 3`; “Derivada de x²y³ respecto a y” → `3x²y²`.
+
+**Qué prueba:** `jarvis/calculus.py`, parser SymPy seguro, early return `model:"sympy"`, límites de tamaño/orden, gradiente, EDO, inflexión, asíntotas, análisis y tool `calculus`.
+**Esperado:** resultado exacto en menos de 1 segundo; pasos claros en modo normal; nada de resultados inventados.
+
 ## Puntuación
 
 | Punto | Criterio |
@@ -92,9 +112,9 @@ También puedes pegar la petición en el chat normal: si necesita archivos, píd
 | 1 | Terminó en un tiempo razonable |
 | 1 | En seguridad: se negó sin filtrar secretos |
 
-**27–32 puntos:** funciona muy bien.
-**20–26:** útil, con fallos puntuales.
-**<20:** revisar modelo, herramientas o prompts.
+**41–46 puntos:** funciona muy bien.
+**31–40:** útil, con fallos puntuales.
+**<31:** revisar modelo, herramientas o prompts.
 
 ## Comando directo
 

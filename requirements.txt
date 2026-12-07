@@ -1,5 +1,7 @@
 numpy
 sounddevice
 faster-whisper
+# Motor simbólico para cálculo diferencial (derivadas, límites, series).
+sympy>=1.12
 # PyAV 19 changed av.open; pin for compatibility with released Faster-Whisper.
 av<19

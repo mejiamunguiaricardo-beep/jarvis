@@ -16,6 +16,7 @@ from pathlib import Path
 
 from jarvis.agent import run_agent
 from jarvis.calc import detect_calculation
+from jarvis.calculus import SYMPY_AVAILABLE, solve_calculus
 from jarvis.docx_export import build_docx
 from jarvis.prompts import BRIEF_INSTRUCTION, BRIEF_SYSTEM_PROMPT, brief_answer
 from jarvis.stt import FasterWhisperSTT
@@ -194,6 +195,7 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                                 if isinstance(item, dict) and item.get("role") == "user"
                                 and isinstance(item.get("content", ""), str)), "")
             calculation = detect_calculation(latest_user) if not document_mode else None
+            calculus = solve_calculus(latest_user) if not document_mode else None
             document_request = document_mode or (not brief and any(term in latest_user.lower() for term in
                                    (".docx", "word", "informe", "documento", "reporte")))
             model = OLLAMA_RESEARCH_MODEL if research_mode or document_request or brief else OLLAMA_FAST_MODEL
@@ -229,6 +231,10 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 messages.append({"role": item["role"], "content": content})
             if brief and calculation:
                 self.send_json(200, {"answer": calculation.answer, "model": "calculadora", "sources": []})
+                return
+            if calculus:
+                answer = calculus.result if brief else calculus.to_markdown()
+                self.send_json(200, {"answer": answer, "model": "sympy", "sources": []})
                 return
             if research_mode:
                 latest_question = latest_user
@@ -408,6 +414,7 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                                 if isinstance(item, dict) and item.get("role") == "user"
                                 and isinstance(item.get("content", ""), str)), "")
             calculation = detect_calculation(latest_user)
+            calculus = solve_calculus(latest_user)
             model = OLLAMA_RESEARCH_MODEL if brief else OLLAMA_FAST_MODEL
             brief_only = brief
             system_prompt = BRIEF_SYSTEM_PROMPT if brief_only else SYSTEM_PROMPT
@@ -435,6 +442,16 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(json.dumps({"content": calculation.answer}, ensure_ascii=False).encode() + b"\n")
                 self.wfile.write(json.dumps({"done": True, "model": "calculadora"}, ensure_ascii=False).encode() + b"\n")
+                self.wfile.flush()
+                return
+            if calculus:
+                answer = calculus.result if brief else calculus.to_markdown()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(json.dumps({"content": answer}, ensure_ascii=False).encode() + b"\n")
+                self.wfile.write(json.dumps({"done": True, "model": "sympy"}, ensure_ascii=False).encode() + b"\n")
                 self.wfile.flush()
                 return
             options = {"num_ctx": JARVIS_NUM_CTX, "num_predict": 160 if brief else JARVIS_NUM_PREDICT}
@@ -636,6 +653,7 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 "version": "MK 2",
                 "models": {"normal": OLLAMA_FAST_MODEL, "investigacion": OLLAMA_RESEARCH_MODEL},
                 "agent": {"model": os.getenv("JARVIS_AGENT_MODEL", "qwen3.5:4b")},
+                "calculus": {"engine": "sympy", "available": SYMPY_AVAILABLE},
                 "services": {
                     "ollama": service_is_available(OLLAMA_URL + "/api/tags"),
                     "searxng": service_is_available(SEARXNG_URL + "/search?q=jarvis&format=json"),
