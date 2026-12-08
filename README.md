@@ -75,7 +75,10 @@ Además del LLM, Jarvis resuelve matemática de forma **exacta y local**, sin de
 - **Aritmética** (`jarvis/calc.py`): detección de operaciones en lenguaje natural («cuánto es 17 × 24», «15% de 200», «raíz cuadrada de 144», «2 elevado a 10», operaciones con palabras). Sin `eval`: solo números, operadores y unas pocas funciones. Resultado en formato español.
 - **Cálculo diferencial** (`jarvis/calculus.py`, con SymPy): derivadas (simples, parciales, implícitas, por definición), límites, tangentes y normales, puntos críticos e inflexión, asíntotas, simplificación/factorización/expansión, integrales, series de Taylor, evaluación, gradiente, ecuaciones y EDO. Devuelve resultado exacto y pasos didácticos; la web lo muestra como Markdown.
 
-Ambos se ejecutan antes de llamar a Ollama: si la petición es una cuenta o una derivada, la respuesta sale como `model: "calculadora"` o `model: "sympy"`.
+Ambos se ejecutan antes de llamar a Ollama:
+
+- **Derivadas y demás cálculo (SymPy)**: corta la llamada al modelo en cualquier modo y responde como `model: "sympy"` (Markdown con pasos, o solo el resultado en respuesta directa).
+- **Aritmética**: en *Respuesta directa* corta y responde como `model: "calculadora"`; en modo normal inyecta `CÁLCULO VERIFICADO: … = 408` en el prompt para que el modelo use el resultado exacto sin recalcularlo.
 
 ## Jarvis Agente
 
