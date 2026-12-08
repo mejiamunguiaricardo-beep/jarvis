@@ -1,4 +1,4 @@
-# Jarvis · Nivel 1 — MK 2
+# Jarvis · Nivel 1 — MK 3
 
 Asistente personal **local-first** en Python con push-to-talk, chat web, **agente con herramientas**, **cálculo exacto**, **memoria local** y respuesta hablada. El audio y el reconocimiento (STT) corren en tu máquina; el LLM usa **Ollama** en `localhost`; la búsqueda web usa **SearXNG** local con **respaldo cloud opcional** (Tavily/Brave). Las grabaciones viven solo en memoria y no se guardan en disco.
 

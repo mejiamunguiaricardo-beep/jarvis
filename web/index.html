@@ -4,16 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#070d13" />
-    <title>Jarvis MK 2 · Asistente local</title>
-    <link rel="stylesheet" href="/src/style.css?v=10" />
-    <script src="/main.js?v=13" defer></script>
+    <title>Jarvis MK 3 · Asistente local</title>
+    <link rel="stylesheet" href="/src/style.css?v=11" />
+    <script src="/main.js?v=14" defer></script>
   </head>
   <body>
     <div class="dashboard">
       <header class="topbar">
         <a class="brand" href="#" aria-label="Jarvis, inicio">
           <span class="brand-mark">J</span>
-          <span class="brand-copy"><small>ASISTENTE PERSONAL</small><strong>J.A.R.V.I.S<span class="mk-badge">MK 2</span></strong></span>
+          <span class="brand-copy"><small>ASISTENTE PERSONAL</small><strong>J.A.R.V.I.S<span class="mk-badge">MK 3</span></strong></span>
         </a>
         <div class="clock-box"><span class="clock-glyph">◷</span><span id="clock">--:--</span><i></i><span>INTERFAZ LOCAL</span></div>
         <div class="top-status"><span id="top-status-light" class="status-light"></span><span id="top-status-label">OLLAMA</span><span class="status-divider"></span><span id="top-status-detail">EN ESTE DISPOSITIVO</span></div>
@@ -49,6 +49,12 @@
             <input id="document-mode" type="checkbox" aria-label="Activar modo de creación de documentos" />
             <span class="toggle-track" aria-hidden="true"><span></span></span>
           </label>
+          <label class="tool-card research-toggle agent-toggle">
+            <span class="tool-icon">⚙</span>
+            <span class="toggle-copy"><strong>Modo agente</strong><small>Usa herramientas seguras (archivos, cálculo, memoria)</small></span>
+            <input id="agent-mode" type="checkbox" aria-label="Activar modo agente" />
+            <span class="toggle-track" aria-hidden="true"><span></span></span>
+          </label>
 
           <details class="side-card profile-panel">
             <summary><span class="tool-icon">◎</span><span><strong>Mi perfil</strong><small>Memoria guardada localmente</small></span><span class="chevron">⌄</span></summary>
@@ -70,6 +76,19 @@
               <button id="clear-profile" class="mini-button danger-button" type="button">Borrar todo</button>
               <small id="profile-status" aria-live="polite">Tú eliges qué guardar.</small>
             </form>
+          </details>
+
+          <details class="side-card memory-panel">
+            <summary><span class="tool-icon">◔</span><span><strong>Memoria</strong><small>Recuerdos locales que Jarvis puede usar</small></span><span class="chevron">⌄</span></summary>
+            <div class="memory-body">
+              <p id="memory-status" class="memory-status" aria-live="polite">Cargando memoria…</p>
+              <div class="memory-actions">
+                <button id="refresh-memory" class="mini-button" type="button">Actualizar</button>
+                <button id="clear-memory" class="mini-button danger-button" type="button">Borrar memoria</button>
+              </div>
+              <ul id="memory-list" class="memory-list"></ul>
+              <small class="memory-note">Solo se guardan recuerdos no sensibles. Puedes borrar cualquiera.</small>
+            </div>
           </details>
 
           <details class="side-card whatsapp-panel">
@@ -98,10 +117,17 @@
           <div class="stage-brand"><h1>J.A.R.V.I.S</h1><p>MARK II · ASISTENTE PERSONAL</p></div>
           <div class="state-badge"><i></i><span id="state" aria-live="polite">LISTO</span></div>
           <p class="hint">Estoy listo. Habla o escribe para comenzar.</p>
+          <div id="mode-chips" class="mode-chips" aria-label="Modos activos">
+            <span class="mode-chip active" data-chip="audio">AUDIO ON</span>
+            <span class="mode-chip" data-chip="brief">DIRECTO</span>
+            <span class="mode-chip" data-chip="research">INVESTIGACIÓN</span>
+            <span class="mode-chip" data-chip="document">DOCUMENTO</span>
+            <span class="mode-chip" data-chip="agent">AGENTE</span>
+          </div>
           <p id="error" class="error" role="alert" hidden></p>
           <div class="controls">
-            <button id="talk" class="control-button mic-control" aria-label="Hablar"><span class="control-glyph">◖</span><span class="control-caption">VOZ</span></button>
-            <button id="voice" class="control-button voice-control" aria-label="Silenciar voz"><span class="control-glyph">◖))</span><span class="control-caption">AUDIO ACTIVO</span></button>
+            <button id="talk" class="control-button mic-control" aria-label="Hablar"><span class="control-glyph">◖</span><span class="control-caption">HABLAR</span></button>
+            <button id="voice" class="control-button voice-control" aria-label="Mantener audio de respuesta activo"><span class="control-glyph">◖))</span><span class="control-caption">AUDIO SIEMPRE</span></button>
           </div>
           <div class="stage-foot"><span>ASISTENTE PERSONAL</span><span class="stage-foot-line"></span><span>APRENDER · CREAR · EXPLORAR</span></div>
         </section>
@@ -135,7 +161,7 @@
           <div class="composer-hint"><span>↵</span> ENTER PARA ENVIAR <span class="composer-hint-right">OLLAMA · LOCAL</span></div>
         </section>
       </main>
-      <footer class="global-foot"><span>JARVIS UI <b>MK 2</b></span><span>HECHO PARA APRENDER Y CREAR</span><span>● SISTEMA DISPONIBLE</span></footer>
+      <footer class="global-foot"><span>JARVIS UI <b>MK 3</b></span><span>HECHO PARA APRENDER Y CREAR</span><span>● SISTEMA DISPONIBLE</span></footer>
     </div>
   </body>
 </html>

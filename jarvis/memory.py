@@ -217,3 +217,28 @@ class MemoryStore:
         except (OSError, ValueError):
             return []
         return [item["text"] for item in results if item["score"] >= min_score]
+
+    def list_entries(self, limit: int = 100) -> list[dict]:
+        limit = max(1, min(int(limit or 100), 500))
+        with MEMORY_LOCK:
+            entries = self._load()
+        items = [{"text": entry["text"], "ts": int(entry.get("ts", 0))}
+                 for entry in reversed(entries)]
+        return items[:limit]
+
+    def delete(self, text: str) -> dict:
+        text = (text or "").strip()
+        if not text:
+            raise ValueError("text vacío.")
+        with MEMORY_LOCK:
+            entries = self._load()
+            kept = [entry for entry in entries if entry["text"] != text]
+            if len(kept) == len(entries):
+                return {"ok": False, "count": len(entries), "deleted": False}
+            self._save(kept)
+            return {"ok": True, "count": len(kept), "deleted": True}
+
+    def clear(self) -> dict:
+        with MEMORY_LOCK:
+            self._save([])
+        return {"ok": True, "count": 0, "cleared": True}

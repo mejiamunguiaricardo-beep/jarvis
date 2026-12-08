@@ -14,6 +14,7 @@ const voiceButton = document.querySelector("#voice");
 const researchMode = document.querySelector("#research-mode");
 const documentMode = document.querySelector("#document-mode");
 const briefMode = document.querySelector("#brief-mode");
+const agentMode = document.querySelector("#agent-mode");
 const whatsappForm = document.querySelector("#whatsapp-form");
 const profileForm = document.querySelector("#profile-form");
 const profileStatus = document.querySelector("#profile-status");
@@ -27,6 +28,25 @@ const empty = document.querySelector("#empty");
 const count = document.querySelector("#message-count");
 const clockLabel = document.querySelector("#clock");
 const clearChatButton = document.querySelector("#clear-chat");
+const memoryStatus = document.querySelector("#memory-status");
+const memoryList = document.querySelector("#memory-list");
+const refreshMemoryButton = document.querySelector("#refresh-memory");
+const clearMemoryButton = document.querySelector("#clear-memory");
+const modeChips = {
+  audio: document.querySelector('[data-chip="audio"]'),
+  brief: document.querySelector('[data-chip="brief"]'),
+  research: document.querySelector('[data-chip="research"]'),
+  document: document.querySelector('[data-chip="document"]'),
+  agent: document.querySelector('[data-chip="agent"]'),
+};
+
+function syncModeChips() {
+  if (modeChips.audio) modeChips.audio.classList.toggle("active", voiceEnabled);
+  if (modeChips.brief) modeChips.brief.classList.toggle("active", !!briefMode?.checked);
+  if (modeChips.research) modeChips.research.classList.toggle("active", !!researchMode?.checked);
+  if (modeChips.document) modeChips.document.classList.toggle("active", !!documentMode?.checked);
+  if (modeChips.agent) modeChips.agent.classList.toggle("active", !!agentMode?.checked);
+}
 
 function updateClock() {
   clockLabel.textContent = new Intl.DateTimeFormat("es-MX", {
@@ -376,6 +396,24 @@ function renderMessages() {
     text.className = "message-copy";
     renderMessageContent(text, message.content);
     row.append(who, text);
+    if (message.agentSteps?.length) {
+      const details = document.createElement("details");
+      details.className = "agent-steps";
+      const summary = document.createElement("summary");
+      summary.textContent = `Pasos del agente (${message.agentSteps.length})`;
+      details.append(summary);
+      const stepList = document.createElement("ol");
+      for (const step of message.agentSteps) {
+        const item = document.createElement("li");
+        const name = typeof step?.name === "string" ? step.name : "tool";
+        const args = step?.arguments ? JSON.stringify(step.arguments) : "{}";
+        const result = typeof step?.result === "string" ? step.result : JSON.stringify(step?.result ?? "");
+        item.textContent = `${name}(${args}) → ${result.slice(0, 280)}`;
+        stepList.append(item);
+      }
+      details.append(stepList);
+      text.append(details);
+    }
     if (message.sources?.length) {
       const sourceBox = document.createElement("div");
       sourceBox.className = "sources";
@@ -412,7 +450,8 @@ function renderMessages() {
       if (message.elapsed) {
         const meta = document.createElement("span");
         meta.className = "message-meta";
-        meta.textContent = `${message.model || fastModel} · ${formatElapsed(message.elapsed)}`;
+        const mode = message.modeLabel ? ` · ${message.modeLabel}` : "";
+        meta.textContent = `${message.model || fastModel} · ${formatElapsed(message.elapsed)}${mode}`;
         actions.append(meta);
       }
       row.append(actions);
@@ -566,20 +605,41 @@ async function send(rawText) {
   renderMessages();
   setStatus("thinking");
   const startedAt = performance.now();
-  const useStream = !researchMode.checked && !documentMode.checked && !briefMode.checked;
+  const useAgent = agentMode?.checked && !documentMode.checked;
+  const useStream = !useAgent && !researchMode.checked && !documentMode.checked && !briefMode.checked;
   try {
     let answer = "";
     let sources = [];
-    if (useStream) {
-      const assistantMessage = { role: "assistant", content: "", sources: [], filename: suggestedDocxName(text, ""), model: fastModel };
+    if (useAgent) {
+      const result = await postJson("/api/agent", {
+        question: text,
+        messages: messages.filter((m) => m.role === "user" || m.role === "assistant").slice(-20),
+      });
+      answer = result.answer || "";
+      const steps = Array.isArray(result.steps) ? result.steps : [];
+      const memoryHits = Array.isArray(result.memory) ? result.memory : [];
+      const memoryNote = memoryHits.length ? `\n\n_Memoria usada:_ ${memoryHits.slice(0, 3).join(" · ")}` : "";
+      messages.push({
+        role: "assistant",
+        content: answer + memoryNote,
+        sources: [],
+        filename: suggestedDocxName(text, answer),
+        model: result.model || researchModel,
+        elapsed: (performance.now() - startedAt) / 1000,
+        agentSteps: steps,
+        modeLabel: "agente",
+      });
+      renderMessages();
+    } else if (useStream) {
+      const assistantMessage = { role: "assistant", content: "", sources: [], filename: suggestedDocxName(text, ""), model: fastModel, modeLabel: "chat" };
       messages.push(assistantMessage);
       renderMessages();
-      answer = await streamChat("/api/chat-stream", { messages: messages.slice(0, -1), brief: briefMode.checked }, (partial) => {
+      const streamResult = await streamChat("/api/chat-stream", { messages: messages.slice(0, -1), brief: briefMode.checked }, (partial) => {
         assistantMessage.content = partial;
         renderMessages();
       });
-      if (answer.model) assistantMessage.model = answer.model;
-      answer = answer.answer;
+      if (streamResult.model) assistantMessage.model = streamResult.model;
+      answer = streamResult.answer;
       assistantMessage.elapsed = (performance.now() - startedAt) / 1000;
       assistantMessage.filename = suggestedDocxName(text, answer);
       renderMessages();
@@ -592,7 +652,16 @@ async function send(rawText) {
       });
       answer = result.answer;
       sources = result.sources || [];
-      messages.push({ role: "assistant", content: answer, sources, filename: suggestedDocxName(text, answer), model: result.model || (researchMode.checked ? researchModel : fastModel), elapsed: (performance.now() - startedAt) / 1000 });
+      const modeLabel = documentMode.checked ? "documento" : researchMode.checked ? "investigación" : briefMode.checked ? "directo" : "chat";
+      messages.push({
+        role: "assistant",
+        content: answer,
+        sources,
+        filename: suggestedDocxName(text, answer),
+        model: result.model || (researchMode.checked ? researchModel : fastModel),
+        elapsed: (performance.now() - startedAt) / 1000,
+        modeLabel,
+      });
       renderMessages();
     }
     if (!answer.trim()) throw new Error("Jarvis no devolvió texto. Intenta de nuevo.");
@@ -622,6 +691,7 @@ let researchBeforeDocumentMode = false;
 
 function syncComposerPlaceholder() {
   if (documentMode.checked) draft.placeholder = "Describe el documento que quieres crear…";
+  else if (agentMode?.checked) draft.placeholder = "Pídele al agente que revise archivos, busque, calcule o recuerde…";
   else if (briefMode.checked) draft.placeholder = "Pregunta rápida: solo quiero el dato…";
   else draft.placeholder = "Escribe un mensaje…";
 }
@@ -633,15 +703,26 @@ documentMode.addEventListener("change", () => {
     researchMode.disabled = true;
     briefMode.checked = false;
     briefMode.disabled = true;
+    if (agentMode) { agentMode.checked = false; agentMode.disabled = true; }
   } else {
     researchMode.disabled = false;
     researchMode.checked = researchBeforeDocumentMode;
     briefMode.disabled = false;
+    if (agentMode) agentMode.disabled = false;
   }
   syncComposerPlaceholder();
+  syncModeChips();
 });
 
-briefMode.addEventListener("change", syncComposerPlaceholder);
+researchMode?.addEventListener("change", syncModeChips);
+briefMode.addEventListener("change", () => { syncComposerPlaceholder(); syncModeChips(); });
+agentMode?.addEventListener("change", () => {
+  if (agentMode.checked) {
+    briefMode.checked = false;
+  }
+  syncComposerPlaceholder();
+  syncModeChips();
+});
 
 clearChatButton.addEventListener("click", () => {
   messages.splice(0, messages.length);
@@ -711,10 +792,20 @@ talkButton.addEventListener("click", () => {
   else if (status === "idle") void startRecording();
 });
 
+function syncVoiceButton() {
+  voiceButton.querySelector(".control-caption").textContent = voiceEnabled ? "AUDIO ON" : "AUDIO OFF";
+  voiceButton.setAttribute("aria-label", voiceEnabled ? "Desactivar audio de respuesta" : "Activar audio de respuesta");
+  voiceButton.classList.toggle("voice-off", !voiceEnabled);
+  syncModeChips();
+}
+syncVoiceButton();
+
 voiceButton.addEventListener("click", () => {
   voiceEnabled = !voiceEnabled;
-  voiceButton.querySelector(".control-caption").textContent = voiceEnabled ? "AUDIO ACTIVO" : "AUDIO SILENCIADO";
-  voiceButton.setAttribute("aria-label", voiceEnabled ? "Silenciar voz" : "Activar voz");
+  syncVoiceButton();
+  if (!voiceEnabled) {
+    showError("");
+  }
 });
 
 draft.addEventListener("input", () => {
@@ -770,6 +861,65 @@ async function loadProfile() {
   }
 }
 
+function formatMemoryTime(ts) {
+  if (!ts) return "";
+  try {
+    return new Intl.DateTimeFormat("es-MX", { dateStyle: "short", timeStyle: "short" }).format(new Date(ts * 1000));
+  } catch {
+    return "";
+  }
+}
+
+async function loadMemory() {
+  if (!memoryList || !memoryStatus) return;
+  memoryStatus.textContent = "Cargando memoria…";
+  try {
+    const response = await fetch("/api/memory", { cache: "no-store" });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "No pude cargar la memoria.");
+    const entries = Array.isArray(result.entries) ? result.entries : [];
+    memoryList.replaceChildren();
+    if (!entries.length) {
+      const emptyItem = document.createElement("li");
+      emptyItem.className = "memory-empty";
+      emptyItem.textContent = "No hay recuerdos guardados.";
+      memoryList.append(emptyItem);
+    } else {
+      for (const entry of entries) {
+        const item = document.createElement("li");
+        item.className = "memory-item";
+        const text = document.createElement("p");
+        text.className = "memory-text";
+        text.textContent = entry.text || "";
+        const meta = document.createElement("div");
+        meta.className = "memory-meta";
+        const time = document.createElement("span");
+        time.textContent = formatMemoryTime(entry.ts);
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "memory-delete";
+        del.textContent = "Borrar";
+        del.addEventListener("click", async () => {
+          del.disabled = true;
+          try {
+            await postJson("/api/memory", { action: "delete", text: entry.text });
+            await loadMemory();
+          } catch (error) {
+            memoryStatus.textContent = error instanceof Error ? error.message : "No pude borrar el recuerdo.";
+            del.disabled = false;
+          }
+        });
+        meta.append(time, del);
+        item.append(text, meta);
+        memoryList.append(item);
+      }
+    }
+    memoryStatus.textContent = `${result.count ?? entries.length} recuerdo(s) guardado(s).`;
+  } catch (error) {
+    memoryStatus.textContent = error instanceof Error ? error.message : "No pude cargar la memoria.";
+  }
+}
+
 clearProfileButton?.addEventListener("click", async () => {
   if (!window.confirm("¿Borrar todo tu perfil guardado localmente? Esto no borra .env, secretos ni conversaciones, solo .jarvis-profile.json.")) return;
   profileStatus.textContent = "Borrando…";
@@ -812,4 +962,16 @@ profileForm.addEventListener("submit", async (event) => {
   }
 });
 
+refreshMemoryButton?.addEventListener("click", () => { void loadMemory(); });
+clearMemoryButton?.addEventListener("click", async () => {
+  if (!window.confirm("¿Borrar todos los recuerdos locales de Jarvis? Esto no borra tu perfil ni .env.")) return;
+  try {
+    await postJson("/api/memory", { action: "clear" });
+    await loadMemory();
+  } catch (error) {
+    if (memoryStatus) memoryStatus.textContent = error instanceof Error ? error.message : "No pude borrar la memoria.";
+  }
+});
+
 void loadProfile();
+void loadMemory();

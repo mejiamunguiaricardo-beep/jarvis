@@ -19,6 +19,7 @@ from jarvis.calc import detect_calculation
 from jarvis.calculus import SYMPY_AVAILABLE, solve_calculus
 from jarvis.docx_export import build_docx
 from jarvis.envfile import load_local_env
+from jarvis.memory import MemoryStore
 from jarvis.prompts import BRIEF_INSTRUCTION, BRIEF_SYSTEM_PROMPT, brief_answer
 from jarvis.search import SearchError, search_status, search_web
 from jarvis.stt import FasterWhisperSTT
@@ -141,6 +142,8 @@ class JarvisHandler(SimpleHTTPRequestHandler):
             self.export_document()
         elif self.path == "/api/profile":
             self.save_profile()
+        elif self.path == "/api/memory":
+            self.memory_action()
         elif self.path == "/api/transcribe":
             self.transcribe()
         elif self.path == "/api/speak":
@@ -362,6 +365,51 @@ class JarvisHandler(SimpleHTTPRequestHandler):
             self.send_json(200, {"ok": True, "profile": profile})
         except ValueError as exc:
             self.send_json(400, {"error": str(exc)})
+
+    def memory_action(self):
+        try:
+            payload = self.read_json(32 * 1024)
+            action = (payload.get("action") or "list").strip().lower()
+            store = MemoryStore()
+            if action == "list":
+                entries = store.list_entries(limit=int(payload.get("limit", 100) or 100))
+                self.send_json(200, {"ok": True, "entries": entries, "count": store.count()})
+                return
+            if action == "search":
+                query = payload.get("query", "")
+                if not isinstance(query, str) or not query.strip():
+                    raise ValueError("Falta `query` para buscar en memoria.")
+                entries = store.search(query.strip(), limit=int(payload.get("limit", 10) or 10))
+                self.send_json(200, {"ok": True, "entries": entries, "count": store.count()})
+                return
+            if action == "add":
+                text = payload.get("text", "")
+                if not isinstance(text, str) or not text.strip():
+                    raise ValueError("Falta `text` para guardar en memoria.")
+                clean = text.strip()
+                low = clean.lower()
+                if any(s in low for s in ("api_key", "apikey", "secret", "password", "passwd", "credential", "token", "private_key", "access_key", "fish_api_key", "searxng_secret")):
+                    raise ValueError("No se permite guardar secretos en memoria.")
+                result = store.add(clean)
+                self.send_json(200, {"ok": True, **result, "count": store.count()})
+                return
+            if action == "delete":
+                text = payload.get("text", "")
+                if not isinstance(text, str) or not text.strip():
+                    raise ValueError("Falta `text` para borrar de memoria.")
+                result = store.delete(text.strip())
+                self.send_json(200, {**result, "count": store.count()})
+                return
+            if action == "clear":
+                result = store.clear()
+                self.send_json(200, result)
+                return
+            raise ValueError("Acción de memoria no válida.")
+        except ValueError as exc:
+            self.send_json(400, {"error": str(exc)})
+        except Exception as exc:
+            print(f"Falló memoria: {exc}", flush=True)
+            self.send_json(500, {"error": "No pude gestionar la memoria local."})
 
     def chat_stream(self):
         """POST /api/chat-stream: NDJSON streaming (normal mode; research uses /api/chat)."""
@@ -612,8 +660,8 @@ class JarvisHandler(SimpleHTTPRequestHandler):
             voice["fish"] = bool(os.getenv("FISH_API_KEY"))
             self.send_json(200, {
                 "engine": "ollama",
-                "name": "Jarvis MK 2",
-                "version": "MK 2",
+                "name": "Jarvis MK 3",
+                "version": "MK 3",
                 "models": {"normal": OLLAMA_FAST_MODEL, "investigacion": OLLAMA_RESEARCH_MODEL},
                 "agent": {"model": os.getenv("JARVIS_AGENT_MODEL", "qwen3.5:4b")},
                 "calculus": {"engine": "sympy", "available": SYMPY_AVAILABLE},
@@ -630,11 +678,15 @@ class JarvisHandler(SimpleHTTPRequestHandler):
             with profile_lock:
                 self.send_json(200, {"profile": load_profile()})
             return
+        if self.path == "/api/memory":
+            store = MemoryStore()
+            self.send_json(200, {"entries": store.list_entries(limit=100), "count": store.count()})
+            return
         if self.path == "/":
             self.path = "/index.html"
         return super().do_GET()
 
 
 if __name__ == "__main__":
-    print(f"Jarvis MK 2 web local en http://127.0.0.1:8014 — Rápido: {OLLAMA_FAST_MODEL} — Investigación: {OLLAMA_RESEARCH_MODEL} — Ctrl+C para cerrar")
+    print(f"Jarvis MK 3 web local en http://127.0.0.1:8014 — Rápido: {OLLAMA_FAST_MODEL} — Investigación: {OLLAMA_RESEARCH_MODEL} — Ctrl+C para cerrar")
     ThreadingHTTPServer(("127.0.0.1", 8014), JarvisHandler).serve_forever()

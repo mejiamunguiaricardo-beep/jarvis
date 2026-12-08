@@ -1,7 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap');
 
 /* ==========================================================================
-   Jarvis MK 2 · interfaz holográfica
+   Jarvis MK 3 · interfaz holográfica
    Un solo archivo, sin build. Se sirve tal cual desde web/.
    Conserva todos los ids/clases que usa main.js e index.html.
    ========================================================================== */
@@ -1470,4 +1470,148 @@ body[data-status="thinking"] .state-badge span::after {
 
   .global-foot { padding: 0 10px; font-size: 7.5px; }
   .global-foot span:nth-child(2) { display: none; }
+}
+
+/* ========================= Mejoras: agente + memoria + voz ========================= */
+
+.voice-control.voice-off {
+  border-color: #6a3f49;
+  color: #ffbec8;
+  background: linear-gradient(150deg, #2a161d, #1a1014);
+}
+.voice-control.voice-off .control-glyph,
+.voice-control.voice-off .control-caption { color: #ffbec8; }
+
+.agent-toggle:has(input:checked) {
+  border-color: #55d9f5;
+  box-shadow: inset 0 0 18px rgba(85, 217, 245, 0.11), 0 0 14px rgba(85, 217, 245, 0.1);
+}
+
+.agent-steps {
+  margin-top: 10px;
+  border: 1px solid #234453;
+  border-radius: 8px;
+  background: #09141d;
+  padding: 8px 10px;
+}
+.agent-steps summary {
+  cursor: pointer;
+  color: #8de9f7;
+  font: 10px var(--font-mono);
+  letter-spacing: 0.06em;
+}
+.agent-steps ol {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  color: #a9c2cc;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.agent-steps li { margin: 4px 0; word-break: break-word; }
+
+.memory-body { padding: 4px 12px 13px; display: flex; flex-direction: column; gap: 10px; }
+.memory-status { margin: 0; color: #93b8c4; font-size: 11px; line-height: 1.5; }
+.memory-actions { display: flex; gap: 8px; }
+.memory-actions .mini-button { flex: 1; }
+.memory-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow: auto; }
+.memory-item { border: 1px solid #1d3947; border-radius: 8px; background: #08131c; padding: 8px 9px; }
+.memory-text { margin: 0; color: #cfe3ea; font-size: 11px; line-height: 1.5; white-space: pre-wrap; }
+.memory-meta { margin-top: 7px; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #7f9aa6; font: 9px var(--font-mono); }
+.memory-delete { border: 1px solid #5a3742; background: #251319; color: #ffbac6; border-radius: 6px; padding: 4px 7px; font: 9px var(--font-mono); cursor: pointer; }
+.memory-empty { color: #7f9aa6; font-size: 11px; padding: 6px 2px; }
+.memory-note { color: #7f98a4; font-size: 10px; line-height: 1.5; }
+
+/* ========================= Polish visual / chips / ambient ========================= */
+.dashboard {
+  background:
+    radial-gradient(900px 420px at 20% 10%, rgba(40, 180, 220, 0.10), transparent 60%),
+    radial-gradient(700px 380px at 80% 15%, rgba(110, 230, 193, 0.06), transparent 60%),
+    radial-gradient(circle at 50% 42%, #0bdfff06, transparent 55%);
+}
+.topbar::after {
+  content: "";
+  position: absolute;
+  left: 18px; right: 18px; bottom: -1px; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(85,217,245,0.45), transparent);
+  pointer-events: none;
+}
+.stage {
+  background:
+    radial-gradient(ellipse at 50% 44%, rgba(23, 82, 110, 0.25) 0, rgba(9, 25, 36, 0.05) 40%, transparent 68%),
+    linear-gradient(180deg, rgba(10, 22, 32, 0.96), rgba(6, 12, 18, 0.98));
+  box-shadow: inset 0 0 0 1px rgba(120, 230, 255, 0.04), 0 18px 40px rgba(0,0,0,0.32);
+}
+.transcript {
+  background:
+    linear-gradient(180deg, rgba(16, 35, 48, 0.78), rgba(8, 14, 22, 0.96)),
+    linear-gradient(155deg, #0b161f, #08101a 65%);
+}
+.side-card, .tool-card {
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.mode-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+  max-width: 92%;
+}
+.mode-chip {
+  padding: 6px 10px;
+  border: 1px solid #234453;
+  border-radius: 999px;
+  background: rgba(10, 24, 34, 0.85);
+  color: #7397a5;
+  font: 8.5px var(--font-mono);
+  letter-spacing: 0.1em;
+  transition: all .18s ease;
+}
+.mode-chip.active {
+  border-color: #3aaec8;
+  color: #9ff0ff;
+  background: rgba(17, 58, 76, 0.85);
+  box-shadow: 0 0 0 1px rgba(85,217,245,0.12), 0 0 18px rgba(85,217,245,0.10);
+}
+.mode-chip[data-chip="audio"].active { border-color: #4abf9e; color: #9ff0d5; background: rgba(14, 52, 45, 0.85); }
+.mode-chip[data-chip="document"].active { border-color: #73d8ea; }
+.mode-chip[data-chip="agent"].active { border-color: #8ce7ff; }
+
+.control-button.mic-control {
+  border-color: #3a8ea3;
+  box-shadow: 0 10px 24px rgba(0,0,0,0.25), 0 0 0 1px rgba(85,217,245,0.08), 0 0 26px rgba(52, 170, 200, 0.10);
+}
+.control-glyph { text-shadow: 0 0 14px rgba(125, 235, 255, 0.25); }
+
+.composer {
+  background: linear-gradient(180deg, #08121a, #060d14);
+}
+.composer button {
+  box-shadow: 0 0 0 1px rgba(99, 223, 247, 0.12), 0 8px 18px rgba(0,0,0,0.25);
+}
+
+.message-copy pre {
+  box-shadow: inset 0 1px 0 rgba(140, 236, 255, 0.05);
+}
+.conversation-body li.assistant .message-copy {
+  box-shadow: inset 0 1px 0 rgba(160, 240, 255, 0.04);
+}
+.conversation-body li.user .message-copy {
+  box-shadow: inset 0 1px 0 rgba(150, 255, 210, 0.04);
+}
+
+.empty-orb { animation: floatOrb 4.5s ease-in-out infinite; }
+@keyframes floatOrb { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes eyeSpin { to { transform: rotate(360deg); } }
+@keyframes eyePulse { 0%,100% { transform: scale(1); opacity: .9; } 50% { transform: scale(1.03); opacity: 1; } }
+@keyframes eyeScan { 0% { transform: translateY(-35%); opacity: 0; } 20% { opacity: .9; } 100% { transform: translateY(35%); opacity: 0; } }
+@keyframes edmBeat { 0%,100% { transform: scale(1); } 50% { transform: scale(1.01); } }
+@keyframes edmHue { 0%,100% { filter: saturate(1) hue-rotate(0deg); } 50% { filter: saturate(1.15) hue-rotate(8deg); } }
+@keyframes edmGlow { 0%,100% { box-shadow: 0 0 30px rgba(71,217,241,.8), 0 0 82px rgba(29,174,216,.35), inset 0 0 26px rgba(181,246,255,.5);} 50% { box-shadow: 0 0 42px rgba(110,245,225,.95), 0 0 110px rgba(60,220,190,.45), inset 0 0 34px rgba(220,255,250,.65);} }
+
+@media (max-width: 700px) {
+  .mode-chips { gap: 6px; }
+  .mode-chip { font-size: 7.8px; padding: 5px 8px; }
 }
