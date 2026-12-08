@@ -1,50 +1,47 @@
-# Guía de instalación de Jarvis
+# Guía de instalación de Jarvis · MK 2
 
-**Jarvis MK 2** es una app **local-first** en Python. No hay instalador `.exe/.msi`, no es extensión, no es `pip install .`. Se **clona**, se crea `.venv`, se instala `requirements.txt`, se configura `.env`, y se abre **`http://127.0.0.1:8014`**. (`pyproject.toml` solo configura herramientas de desarrollo: ruff, pytest y mypy.) 
+**Jarvis MK 2** es una app **local-first** en Python. No hay instalador `.exe`/`.msi`, no es extensión, no es `pip install .` y no usa `pyproject` para instalarse: se **clona**, se crea `.venv`, se instala `requirements.txt`, se configura `.env` y se abre **`http://127.0.0.1:8014`**.
 
-**Repo público:** `https://github.com/mejiamunguiaricardo-beep/jarvis` (`main`). **No hay secretos en el repo**; `.env`, `searxng/.env`, `.jarvis-profile.json`, `.venv`, `node_modules`, `__pycache__`, logs son locales. 
+**Repo público:** `https://github.com/mejiamunguiaricardo-beep/jarvis` (rama `main`, licencia MIT). **No hay secretos en el repo**; `.env`, `searxng/.env`, `.jarvis-profile.json`, `.jarvis-memory.json`, `.venv`, `node_modules`, `__pycache__`, logs y cachés son locales.
 
-**`README.md` dice “Preparación (Linux)”; la web solo se probó en Linux.** La guía de Windows es best-effort; **no se probó en Windows/VS Code**. 
+**`README.md` dice «Preparación (Linux)»; la web solo se probó en Linux.** La guía de Windows es *best-effort*; **no se probó en Windows/VS Code**.
 
 ---
 
 ## Requisitos
 
-- **Python ≥3.10** (usa `str|None`; proyecto dice `3.10+`; no `3.9`; `.venv` aparte; no mezclar WSL/Windows). 
-- **Ollama** + modelos. **Micrófono** + permisos. 
-- **ffmpeg** (PATH) para web `/api/transcribe`. 
-- **git**. 
-- **Node.js/npm** **solo** para `node --check` / `npm run build`; **no** para servir. 
-- CLI voz: **espeak-ng** (`espeak`) o **Piper**; `sounddevice` + **PortAudio**. 
-- **Voz web JARVIS de Iron Man:** **Fish Audio** + `FISH_API_KEY` (`JARVIS_TTS=auto`; **consume créditos**; no frontend; no imprimir). 
-- **Voz web local de respaldo:** **Piper** (`piper-tts`) o **espeak-ng**; devuelve WAV y **no requiere API key**. `JARVIS_TTS=local` la fuerza. 
-- **SearXNG** opcional para **Modo investigación/Crear documento**. 
+| Requisito | Versión / detalle | Para qué |
+|---|---|---|
+| Python | **3.10 o posterior** (probado con 3.10) | Todo el proyecto; usa `str\|None` y dataclasses |
+| `git` | cualquier | Clonar el repo |
+| Ollama | última | LLM local (`/api/chat`) |
+| Micrófono + PortAudio | — | CLI por voz y STT |
+| `ffmpeg` | en el `PATH` | Web `/api/transcribe` (webm → wav) |
+| Node.js/npm | solo para `node --check` / `npm run build` | Verificar sintaxis de `web/main.js`; **no** sirve la interfaz |
+| `espeak-ng` o Piper | opcional | Voz local (CLI y web) |
+| Fish Audio | opcional, con `FISH_API_KEY` | Voz de la web (consume créditos) |
+| SearXNG | opcional | Modo investigación / crear documento / `web_search` |
+| `sympy>=1.12` | en `requirements.txt` | Motor de cálculo diferencial |
 
 ### Modelos Ollama
-```bash
-ollama pull qwen3:0.6b          # web normal por defecto (JARVIS_FAST_MODEL)
-ollama pull qwen3.5:4b          # web investigación + agente (JARVIS_RESEARCH_MODEL/JARVIS_AGENT_MODEL)
-ollama pull nomic-embed-text    # memoria con embeddings (opcional pero recomendado)
-ollama pull llama3.2:3b         # CLI run_jarvis.py (OLLAMA_MODEL)
-# opcional si se prefiere: ollama pull qwen3.5:2b  y JARVIS_FAST_MODEL=qwen3.5:2b
-ollama serve                    # o app Ollama
-```
-`OLLAMA_URL` web `http://127.0.0.1:11434`, CLI `http://localhost:11434`. 
 
-### Paquetes
-`requirements.txt`: `numpy`, `sounddevice`, `faster-whisper`, **`av<19`**. Python `pip install -r requirements.txt`. `sounddevice` no encuentra PortAudio → paquete del sistema / runtime Windows. `faster-whisper` **descarga `base` la primera vez**. `ffmpeg`. 
-`requirements-voice.txt`: **`piper-tts>=1.9`** (voz local opcional). `requirements-dev.txt`: `ruff`, `pytest`, `mypy` (desarrollo). 
-
-### Voz local con Piper
 ```bash
-.venv/bin/pip install -r requirements-voice.txt
-mkdir -p ~/.local/share/jarvis/piper/voices
-# Descarga una voz en español (ejemplo) desde rhasspy/piper-voices:
-curl -LO https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/davefx/medium/es_ES-davefx-medium.onnx
-curl -LO https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/davefx/medium/es_ES-davefx-medium.onnx.json
-mv es_ES-davefx-medium.onnx* ~/.local/share/jarvis/piper/voices/
+ollama pull qwen3:0.6b        # web: modo normal y streaming (JARVIS_FAST_MODEL)
+ollama pull qwen3.5:4b        # web: investigación, documento, respuesta directa y agente
+ollama pull llama3.2:3b       # CLI por voz: run_jarvis.py (OLLAMA_MODEL)
+ollama pull nomic-embed-text  # opcional: embeddings de la memoria local
+ollama serve                 # o abre la app de Ollama
 ```
-Jarvis detecta la voz automáticamente; también puedes fijar `PIPER_VOICE=/ruta/voz.onnx`. La web usa **Fish Audio (voz JARVIS de Iron Man)** si hay `FISH_API_KEY`; si no, cae a Piper y luego a **espeak-ng**. `JARVIS_TTS=local` fuerza la voz local. 
+
+`OLLAMA_URL` en la web es `http://127.0.0.1:11434`; en la CLI por defecto `http://localhost:11434`.
+
+### Paquetes Python
+
+- `requirements.txt`: `numpy`, `sounddevice`, `faster-whisper`, `sympy>=1.12`, **`av<19`** (Faster-Whisper 1.2.1 sigue pasando `metadata_errors` a `av.open`, que PyAV 19 eliminó; el código incluye un shim de compatibilidad).
+- `requirements-dev.txt` (opcional): `ruff>=0.6`, `pytest>=8`, `mypy>=1.10`.
+- `requirements-voice.txt` (opcional): `piper-tts>=1.9` para voz local con Piper.
+- `sounddevice` necesita PortAudio del sistema (o el runtime correspondiente en Windows).
+- `faster-whisper` **descarga el modelo `base` la primera vez** que transcribes.
 
 ---
 
@@ -54,54 +51,57 @@ Jarvis detecta la voz automáticamente; también puedes fijar `PIPER_VOICE=/ruta
 sudo apt update
 sudo apt install -y python3 python3-venv python3-pip git ffmpeg curl bash espeak-ng
 # Ollama: https://ollama.com  → ollama --version ; ollama serve
-ollama pull qwen3:0.6b && ollama pull qwen3.5:4b && ollama pull nomic-embed-text && ollama pull llama3.2:3b
+ollama pull qwen3:0.6b && ollama pull qwen3.5:4b && ollama pull llama3.2:3b
+ollama pull nomic-embed-text
 
 git clone https://github.com/mejiamunguiaricardo-beep/jarvis.git
 cd jarvis
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python -m pip install -r requirements-voice.txt   # voz local Piper (opcional)
-# node --check web/main.js ; npm run build (en web/, si quieres verificar)
+# opcional: pip install -r requirements-dev.txt  (ruff/pytest/mypy)
+# opcional: pip install -r requirements-voice.txt  (Piper)
 
 cp -n .env.example .env 2>/dev/null || true   # editar .env; NUNCA commitear
-# .env (local):
-# JARVIS_LANGUAGE=es
-# JARVIS_OLLAMA_TIMEOUT=240
-# JARVIS_OLLAMA_KEEP_ALIVE=5m
-# JARVIS_FAST_MODEL=qwen3:0.6b
-# JARVIS_RESEARCH_MODEL=qwen3.5:4b
-# JARVIS_AGENT_MODEL=qwen3.5:4b
-# JARVIS_EMBED_MODEL=nomic-embed-text
-# JARVIS_TTS=auto            # auto = Fish (Iron Man) si hay clave; si no, local
-# PIPER_VOICE=               # vacío = busca en ~/.local/share/jarvis/piper/voices/
-# OLLAMA_URL=http://127.0.0.1:11434
-# FISH_API_KEY=...          # voz JARVIS de Iron Man; consume créditos
-# FISH_TTS_VOICE_ID=ae74d1059517440aa6e5d2d50598d179
-# SEARXNG_URL=http://127.0.0.1:8080
-
 bash abrir_jarvis.sh          # recomendado; o: python run_web.py
 # python run_jarvis.py        # CLI push-to-talk
+# python run_agent.py "lista los archivos del proyecto"
 ```
-Abrir `http://127.0.0.1:8014`. `abrir_jarvis.sh` `set -u`, `.venv/bin/python`, `ollama serve`, `podman-compose`, `nohup`, `curl`, `xdg-open`, `.jarvis-web.log`, `.ollama-web.log`. 
+
+Abre `http://127.0.0.1:8014`. `abrir_jarvis.sh` usa `set -u`, arranca `ollama serve` si hace falta, intenta levantar SearXNG con `podman-compose` si existe `searxng/.env`, lanza `run_web.py` con `nohup` (registros en `.jarvis-web.log` y `.ollama-web.log`), espera `/api/health` y abre el navegador con `xdg-open`.
+
+### Arch/CachyOS (SearXNG con Podman)
+
+```bash
+sudo pacman -S podman podman-compose
+cd ~/Descargas/jarvis/searxng
+printf 'SEARXNG_SECRET=%s\n' "$(openssl rand -hex 32)" > .env
+podman-compose up -d
+curl -fsS 'http://127.0.0.1:8080/search?q=jarvis&format=json' | head
+```
+
+`searxng/settings.yml` ya habilita el formato JSON y desactiva el limiter. Cuando `podman-compose` y el `.env` existan, `abrir_jarvis.sh` intentará iniciar SearXNG automáticamente.
 
 ---
 
 ## Windows
 
-**No hay `.ps1`, `.bat`, `.exe`, `.msi`, no se probó.** 
+**No hay `.ps1`, `.bat`, `.exe`, `.msi`; no se probó en Windows.**
 
 ### A) Recomendado para clase: **WSL2 Ubuntu + VS Code Remote - WSL**
-Sigue **Linux** dentro de WSL. 
+
 ```powershell
 wsl --install -d Ubuntu      # reiniciar
-# abrir Ubuntu; crear .venv dentro de WSL; no mezclar .venv de Windows
-# VS Code → Remote - WSL → abrir carpeta en WSL
+# abrir Ubuntu; crear .venv dentro de WSL; NO mezclar .venv de Windows
+# VS Code → Remote - WSL → abrir la carpeta en WSL
 ```
-- Ollama en WSL (`ollama serve`) o Windows; si no resuelve `127.0.0.1`, usar `OLLAMA_URL`. 
-- `xdg-open` no es nativo; usar navegador Windows `http://127.0.0.1:8014`. 
+
+- Sigue la sección **Linux** dentro de WSL.
+- Ollama puede correr en WSL o en Windows; si no resuelve `127.0.0.1`, ajusta `OLLAMA_URL` en `.env`.
+- `xdg-open` no es nativo: abre `http://127.0.0.1:8014` desde el navegador de Windows.
 
 ### B) **Windows nativo + VS Code + PowerShell**
+
 ```powershell
 winget install Python.Python.3.12
 winget install Git.Git
@@ -117,116 +117,97 @@ python -m pip install -r requirements.txt
 # .env local (no commitear): JARVIS_LANGUAGE=es ; FISH_API_KEY=... ; etc.
 python run_web.py                   # http://127.0.0.1:8014
 # python run_jarvis.py              # CLI
+# python run_agent.py "tu petición" # agente
 ```
-- `.venv` Windows `.venv\Scripts\python.exe`; no `.venv/bin/python`. 
-- **`abrir_jarvis.sh` NO corre en PowerShell**; usar **Git Bash** o **WSL** (`bash abrir_jarvis.sh`). `xdg-open`, `nohup`, `[[ ]]`, `.venv/bin/python`. 
-- SearXNG Windows: **Podman Desktop** + `podman-compose` + `searxng/compose.yaml`, `SEARXNG_SECRET` `searxng/.env`, o `SEARXNG_URL`; si no, desactivar investigación. 
-- `.docx` `Path.home()/"Descargas"` fallback `Downloads`. 
+
+- El `.venv` de Windows usa `.venv\Scripts\python.exe`; el de Linux `.venv/bin/python`. No mezclarlos.
+- **`abrir_jarvis.sh` NO corre en PowerShell**: usa **Git Bash** o **WSL** (`bash abrir_jarvis.sh`). Usa `xdg-open`, `nohup`, `[[ ]]` y `.venv/bin/python`.
+- SearXNG en Windows: **Podman Desktop** + `podman-compose` + `searxng/compose.yaml` con `SEARXNG_SECRET` en `searxng/.env`; si no, desactiva la investigación.
+- Los `.docx` se guardan en `Path.home()/"Descargas"` (fallback `Downloads`).
 
 ### C) **VS Code**
-- VS Code + extensión **Python**, abrir carpeta, elegir intérprete `.venv`. 
-- Terminal PowerShell / Git Bash / WSL. `Ctrl+\``. 
-- `Run and Debug` `python run_web.py` o `python run_jarvis.py`. 
-- `Simple Browser` / navegador `http://127.0.0.1:8014`. 
-- `npm run build` en `web/` = `node --check main.js`. 
-- **No hay** `.vscode`, `launch.json`, `tasks.json`, `.code-workspace`. 
+
+- Extensión **Python**, abrir la carpeta, elegir intérprete `.venv`.
+- Terminal: PowerShell / Git Bash / WSL (`Ctrl+\``).
+- `Run and Debug` → `python run_web.py`, `python run_jarvis.py` o `python run_agent.py`.
+- `Simple Browser` / navegador → `http://127.0.0.1:8014`.
+- `npm run build` en `web/` = `node --check main.js`.
+- **No hay** `.vscode`, `launch.json`, `tasks.json` ni `.code-workspace`.
 
 ---
 
 ## Modo investigación web (opcional, no 100% offline)
 
-1. **SearXNG** local `http://127.0.0.1:8080`, `format=json`. 
-2. `searxng/` Podman Compose: `podman`, `podman-compose`. `searxng/.env` `SEARXNG_SECRET`, no commitear. 
-3. `podman-compose up -d`. `SEARXNG_URL`. `searxng/settings.yml` habilita `json`, `limiter=false`. 
-4. Si SearXNG no responde → error / sin fuentes; `document_mode` tolera vacío. 
-SearXNG consulta motores externos. 
+1. **SearXNG** local en `http://127.0.0.1:8080` con `format=json`.
+2. `searxng/` usa Podman Compose: `podman`, `podman-compose`. `searxng/.env` lleva `SEARXNG_SECRET` (no commitear).
+3. `podman-compose up -d` y comprueba `SEARXNG_URL`.
+4. Si SearXNG no responde, Jarvis lo indica y en modo documento sigue con vacío (sin inventar fuentes).
 
-## Respuesta directa (preguntas rápidas)
+SearXNG consulta motores externos: es el único punto por el que salen datos de búsqueda (además de la voz de Fish Audio).
 
-Activa **Respuesta directa** en la sección Herramientas (o envía `"brief": true` a `/api/chat`). Jarvis responde solo el dato exacto, en una línea, sin contexto ni explicaciones, usando el modelo de investigación (`JARVIS_RESEARCH_MODEL`, por defecto 4B) para mayor precisión. Ejemplo: «¿Cuándo se descubrió América?» → «12 de octubre de 1492». Las cuentas (`17 × 24`, `15% de 200`, `√144`, `2^10`) se resuelven con la **calculadora local** `jarvis/calc.py`, sin modelo y sin errores de redondeo. No se combina con **Crear documento**; con **Investigación web** mantiene los enlaces de las fuentes, pero sin explicación.
+## Voz (opcional)
 
-## Cálculo diferencial (SymPy)
-
-Jarvis resuelve cálculo con **SymPy** local (`jarvis/calculus.py`), sin depender del modelo y sin inventar resultados. Responde en español con el resultado exacto y los pasos:
-
-| Pregunta | Resultado |
-|---|---|
-| «Derivada de x^3 - 3x^2 + 2x» | `3x^2 - 6x + 2` |
-| «Derivada de x·ln(x)» | `ln(x) + 1` |
-| «Segunda derivada de sen(x)» | `-sen(x)` |
-| «Derivada parcial de x^2·y respecto a y» | `x^2` |
-| «Derivada implícita de x^2+y^2=25» | `dy/dx = -x/y` |
-| «Límite de sen(x)/x cuando x→0» | `1` |
-| «Recta tangente a x^2 en x=3» | `y = 6x - 9` |
-| «Recta normal a x^2 en x=3» | `y = 19/2 - x/6` |
-| «Puntos críticos de x^2 - 4x + 3» | `x = 2 (mínimo)` |
-| «Serie de Taylor de e^x en x=0 hasta orden 4» | `1 + x + x^2/2 + x^3/6 + x^4/24` |
-| «Serie de Maclaurin de sen(x) hasta orden 5» | `x - x^3/6 + x^5/120` |
-| «Resuelve x^2 - 4 = 0» | `{-2, 2}` |
-| «Integra 2x» | `x^2 + C` |
-| «Gradiente de x^2 + y^2» | `(2x, 2y)` |
-| «Resuelve y'' + y = 0» | `y(x) = C1·sen(x) + C2·cos(x)` |
-| «Derivada por definición de x^2» | `2x` |
-| «Puntos de inflexión de x^3 - 3x» | `x = 0 (inflexión)` |
-| «Asíntotas de (x^2+1)/(x-1)» | `x = 1; y = x + 1` |
-| «Analiza la función x^3 - 3x» | crece/decrece, concavidad, críticos e inflexión |
-
-Soporta derivadas de orden superior, regla de la cadena, producto, cociente, trigonométricas, exponenciales, logaritmos, límites laterales y al infinito, L'Hôpital, ecuaciones, factorización, expansión, evaluación, gradiente, ecuaciones diferenciales ordinarias (EDO) con condiciones iniciales, derivada por definición, puntos de inflexión, asíntotas, rectas tangentes/normales, series de Taylor/Maclaurin y análisis de monotonía/concavidad. El motor está limitado a expresiones de 500 caracteres y orden máximo 10 para evitar bloqueos. En **Respuesta directa** devuelve solo el resultado; sin ese modo, muestra los pasos. Si SymPy no está instalado, `pip install -r requirements.txt`.
-
-## Voz (JARVIS de Iron Man + respaldo local)
-
-- **Web:** micrófono + `ffmpeg` para STT; `POST /api/speak` usa **Fish Audio** (voz JARVIS de Iron Man) si hay `FISH_API_KEY`, y devuelve **MP3**. Si no hay clave o Fish falla, usa **Piper** (`PIPER_VOICE`/`PIPER_BIN`) o **espeak-ng** y devuelve **WAV**. `JARVIS_TTS=auto|fish|local|piper|espeak|off`. Fish **consume créditos**; `local` evita la nube. 
-- **CLI:** `python run_jarvis.py`, Enter/Enter, `salir`. La CLI usa voz local (Piper/espeak) con `JARVIS_TTS`, `PIPER_VOICE`, `JARVIS_TTS_VOICE`, `JARVIS_LANGUAGE`; reproduce el WAV con `sounddevice`/`ffplay`/`aplay`. 
+- **CLI:** `python run_jarvis.py`, Enter/Enter, «salir». Motores `JARVIS_TTS=auto|piper|espeak|off`; Piper necesita un modelo `.onnx` en `PIPER_VOICE` (busca en `~/.local/share/jarvis/piper/voices/`, `~/.local/share/piper/voices/` o `voices/`; voz por defecto `es_ES-davefx-medium.onnx`). espeak-ng usa `JARVIS_TTS_VOICE` (por defecto `es`).
+- **Web:** micrófono + `ffmpeg` para transcribir. Para hablar, `POST /api/speak` usa **Fish Audio** si hay `FISH_API_KEY` (`FISH_TTS_MODEL`, `FISH_TTS_VOICE_ID`, `es-MX`, mp3, consume créditos) y **cae automáticamente a voz local** (Piper/espeak → WAV) si Fish falla o no hay clave. `JARVIS_TTS=off` desactiva la voz. En la CLI, Fish no está disponible: usa solo Piper/espeak.
 
 ## Configuración `.env`
 
-`load_local_env()` lee `.env`, `setdefault`, `strip("\"'")`, **solo claves permitidas**, **no commitear**. 
-`FISH_API_KEY`, `SEARXNG_URL`, `OLLAMA_URL`, `OLLAMA_MODEL`, `JARVIS_FAST_MODEL`, `JARVIS_RESEARCH_MODEL`, `JARVIS_WHISPER_MODEL`, `JARVIS_WHISPER_DEVICE`, `JARVIS_WHISPER_COMPUTE`, `FISH_TTS_MODEL`, `FISH_TTS_VOICE_ID`, `JARVIS_LANGUAGE`, `JARVIS_OLLAMA_TIMEOUT`, `JARVIS_OLLAMA_KEEP_ALIVE`, `JARVIS_NUM_PREDICT`, `JARVIS_NUM_CTX`, `JARVIS_AGENT_MODEL`, `JARVIS_AGENT_MAX_STEPS`, `JARVIS_EMBED_MODEL`, `JARVIS_EMBED`, `JARVIS_MEMORY_MAX`, `JARVIS_MEMORY_RECALL`, `JARVIS_TTS`, `JARVIS_TTS_VOICE`, `PIPER_VOICE`, `PIPER_BIN`, `ESPEAK_BIN`. 
-**No** en frontend. `searxng/.env` `SEARXNG_SECRET`. `.jarvis-profile.json` y `.jarvis-memory.json` personales. 
+`load_local_env()` lee `.env` de la raíz, usa `setdefault`, limpia comillas y **solo acepta claves permitidas**:
 
-## Jarvis Agente (opcional)
+```
+FISH_API_KEY, SEARXNG_URL, OLLAMA_URL, OLLAMA_MODEL,
+JARVIS_FAST_MODEL, JARVIS_RESEARCH_MODEL,
+JARVIS_WHISPER_MODEL, JARVIS_WHISPER_DEVICE, JARVIS_WHISPER_COMPUTE,
+FISH_TTS_MODEL, FISH_TTS_VOICE_ID,
+JARVIS_LANGUAGE, JARVIS_OLLAMA_TIMEOUT, JARVIS_OLLAMA_KEEP_ALIVE,
+JARVIS_NUM_PREDICT, JARVIS_NUM_CTX,
+JARVIS_AGENT_MODEL, JARVIS_AGENT_MAX_STEPS,
+JARVIS_EMBED, JARVIS_EMBED_MODEL, JARVIS_MEMORY_MAX, JARVIS_MEMORY_RECALL,
+JARVIS_TTS, JARVIS_TTS_VOICE, PIPER_VOICE, PIPER_BIN, ESPEAK_BIN
+```
 
-- `python run_agent.py "tu petición"`.
-- `POST http://127.0.0.1:8014/api/agent` `{"question":"...","messages":[],"max_steps":6}`.
-- Ollama + modelo agente `JARVIS_AGENT_MODEL` (def `qwen3.5:4b`)/`JARVIS_RESEARCH_MODEL`.
-- Tools seguras `list_files`,`read_file`,`search_text`,`web_search`(SearXNG),`search_memory`,`write_memory`. **No shell, no delete, no write project, no secrets.** `.jarvis-memory.json` (0600).
-- **Memoria con embeddings:** `JARVIS_EMBED_MODEL=nomic-embed-text`; si Ollama no puede, usa embeddings locales de palabras/trigramas. Recall automático `JARVIS_MEMORY_RECALL=3`; `JARVIS_MEMORY_MAX=500`.
-- No garantiza `tool_calls` en todos los modelos Ollama; **probado con `qwen3.5:4b`** (`search_memory`).
+Además, la CLI por voz lee directamente del entorno: `JARVIS_SAMPLE_RATE`, `JARVIS_MAX_RECORD_SECONDS`, `JARVIS_AUDIO_DEVICE`.
+
+**No pongas claves en el frontend ni las imprimas.** `searxng/.env` lleva `SEARXNG_SECRET`. `.jarvis-profile.json` (perfil) y `.jarvis-memory.json` (recuerdos) son personales: se ignoran en git y se escriben con permisos `0600`.
+
+Plantilla completa: [.env.example](.env.example).
+
+## Perfil, memoria y secretos
+
+- **Perfil**: el panel *Mi perfil* de la web guarda nombre, estudios, semestre, lenguajes, objetivos y preferencias en `.jarvis-profile.json` (escritura atómica, `0600`) y se inyecta en el system prompt. *Borrar todo* limpia solo ese archivo.
+- **Memoria**: el agente guarda recuerdos en `.jarvis-memory.json` (`0600`, versión 2) con embeddings de Ollama (`nomic-embed-text`) o respaldo local de hashing si no hay modelo. Rechaza secretos (`password`, `api key`, `token`, …).
+- **Agente**: no lee `.env`, `.env.example`, `.git`, `.venv`, `node_modules`, llaves, tokens ni logs; no tiene shell ni borrado.
 
 ## Verificación
 
 ```bash
 python -m compileall -q jarvis run_web.py run_jarvis.py run_agent.py
-python -m unittest discover -s tests -v      # o: python -m pytest -q
-node --check web/main.js                     # o cd web && npm run build
-ruff check .                                 # requiere requirements-dev.txt
-mypy                                         # opcional
+node --check web/main.js          # o: cd web && npm run build
+ruff check .                      # lint (config en pyproject.toml)
+python -m unittest discover -s tests -v
 curl -fsS http://127.0.0.1:8014/api/health
-# POST /api/chat ...
+# Opcional, con el servidor corriendo:
+# curl -s -X POST http://127.0.0.1:8014/api/chat -H 'Content-Type: application/json' \
+#   -d '{"messages":[{"role":"user","content":"¿Cuánto es 17*24?"}]}'
 ```
-CI `.github/workflows/ci.yml` (`compileall`, `node --check`, `ruff`, `unittest`). 
+
+CI (`.github/workflows/ci.yml`): Ubuntu, Python 3.10, Node 24 → `compileall`, `node --check`, `ruff check .` y `unittest` (instala `sympy` para las pruebas).
+
+## Solución de problemas
+
+| Síntoma | Causa / solución |
+|---|---|
+| `sounddevice` no encuentra PortAudio | Instala el paquete de audio del sistema (`libportaudio2` en Debian/Ubuntu) o el runtime en Windows |
+| Transcripción falla / no hay `ffmpeg` | `ffmpeg` no está en el `PATH` del servidor; instálalo |
+| `Falta Faster-Whisper o PyAV` | `pip install -r requirements.txt` dentro del `.venv` activo |
+| El primer STT tarda mucho | Descarga del modelo `base`; usa `JARVIS_WHISPER_MODEL=tiny` para probar |
+| «Ollama no pudo responder» / HTTP 404 | Modelo no descargado: `ollama pull <modelo>` (p. ej. `qwen3:0.6b`, `qwen3.5:4b`) |
+| Timeout de Ollama | Sube `JARVIS_OLLAMA_TIMEOUT`, usa un modelo más rápido o desactiva investigación |
+| «No pude conectar con SearXNG» / HTTP 403 | `podman-compose up -d` en `searxng/` y revisa `settings.yml` (formato `json`) |
+| `POST /api/speak` responde 500 | Falta `FISH_API_KEY` en `.env` (o usa voz local con `espeak-ng`/Piper) |
+| La memoria no encuentra recuerdos | Descarga `nomic-embed-text` o deja `JARVIS_EMBED=auto` para el respaldo local |
+| `npm run build` falla | Solo verifica `web/main.js`; revisa el error de sintaxis de Node |
 
 ## No es…
 
-No instalador, no CLI instalable (`pip install .`), no `Docker`, no `CONTRIBUTING`... no garantía Windows/macOS. `pyproject.toml` solo ajusta ruff/pytest/mypy. 
-
-## Bajo RAM (sin sustituir Ollama)
-
-No hace falta cambiar de motor. `llama-server` (Ollama) carga el modelo en RAM.
-```bash
-ollama ps
-ollama stop qwen3.5:2b      # o: ollama stop all
-```
-`.env` local (no commitear; reiniciar Jarvis):
-```bash
-JARVIS_OLLAMA_KEEP_ALIVE=5m   # def 5m; 0 descarga tras responder
-JARVIS_FAST_MODEL=qwen3:0.6b
-JARVIS_RESEARCH_MODEL=qwen3.5:2b
-JARVIS_AGENT_MODEL=qwen3.5:2b
-```
-No hay servidor OpenAI `/v1` integrado; sustituir Ollama requiere adaptar `/api/chat`,`/api/tags`,`tool_calls`.
-
-
-## Si Jarvis corta respuestas
-
-`num_predict` bajo. Ajustar `.env`: `JARVIS_NUM_PREDICT=1024` (def 1024), `JARVIS_NUM_CTX=8192`; reiniciar. `document_mode` `2200`, `document_request` `1200`, investigación `max(640,JARVIS_NUM_PREDICT)`. El chat normal usa **streaming** (`POST /api/chat-stream`); investigación/documento usan `/api/chat` sin streaming.
+No es instalador, no es paquete `pip install .`, no es extensión, no es Docker, no usa `pyproject.toml` para instalarse (solo configura ruff/pytest/mypy), no tiene `CONTRIBUTING` ni garantía de Windows/macOS. La licencia es **MIT** (`LICENSE`).

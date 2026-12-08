@@ -1,139 +1,183 @@
-# Jarvis MK 2 · Nivel 1
+# Jarvis · Nivel 1 — MK 2
 
-**Código abierto bajo licencia [MIT](LICENSE).**
+Asistente personal **local-first** en Python con push-to-talk, chat web, **agente con herramientas**, **cálculo exacto**, **memoria local** y respuesta hablada. El audio y el reconocimiento (STT) corren en tu máquina; el LLM usa **Ollama** en `localhost`; la búsqueda web usa **SearXNG** local. Las grabaciones viven solo en memoria y no se guardan en disco.
 
-Asistente de voz con push-to-talk y proveedores intercambiables. El audio y el STT corren localmente; el LLM usa Ollama en `localhost`. Las grabaciones solo viven en memoria y no se guardan en disco.
+> Repositorio: `https://github.com/mejiamunguiaricardo-beep/jarvis` (rama `main`) · Licencia **MIT** (`LICENSE`).
 
-## Preparación (Linux)
+## Qué hace
 
-**Guía completa de instalación (Linux + Windows + WSL2 + VS Code): [`INSTALL.md`](INSTALL.md).**
+- **Chat local** (modo normal) con streaming, historial acotado y Markdown seguro en pantalla (títulos, listas, tablas, código, enlaces).
+- **Respuesta directa**: una sola línea con el dato exacto, sin contexto ni explicaciones.
+- **Investigación web**: consulta SearXNG local y responde citando fuentes numeradas `[1]`, `[2]`.
+- **Crear documento**: investiga y genera un informe Word (`.docx`) en `~/Descargas`.
+- **Cálculo exacto sin modelo**: operaciones aritméticas (`calc.py`) y **cálculo diferencial con SymPy** (`calculus.py`) — derivadas, límites, integrales, series, EDO — resueltos localmente y en menos de un segundo.
+- **Memoria local**: recuerdos en `.jarvis-memory.json` (0600) recuperados por similitud semántica (embeddings de Ollama o respaldo local sin dependencias).
+- **Jarvis Agente**: agente local-first con herramientas seguras (`list_files`, `read_file`, `search_text`, `web_search`, `calculate`, `calculus`, `search_memory`, `write_memory`). Sin shell, sin borrar, sin escribir el proyecto y sin leer secretos.
+- **Voz**: en la CLI usa Piper/espeak-ng local; en la web usa Fish Audio si hay `FISH_API_KEY` y cae automáticamente a voz local si no está disponible.
+- **Perfil personal** guardado en `.jarvis-profile.json` (0600) que se inyecta en el contexto del modelo.
 
-Requiere Python 3.10 o posterior, un micrófono y [Ollama](https://ollama.com/) instalado. Instala el modelo conversacional y las dependencias:
+## Requisitos
+
+- Python **3.10 o posterior** (probado con 3.10; usa `str|None` y dataclasses).
+- Micrófono y permisos de audio (`sounddevice` + PortAudio del sistema).
+- [Ollama](https://ollama.com/) instalado y corriendo.
+- `ffmpeg` en el `PATH` (solo para el micrófono de la web).
+- `git`.
+- Node.js/npm **solo** para verificar sintaxis (`node --check`); no se necesita para servir la interfaz.
+- Opcional: `espeak-ng` o Piper (voz local), SearXNG (búsqueda web), Fish Audio (`FISH_API_KEY`).
+
+## Instalación (Linux)
 
 ```bash
 cd ~/Descargas/jarvis
-ollama pull llama3.2:3b
-ollama pull qwen3:0.6b
-ollama pull qwen3.5:4b
-ollama pull nomic-embed-text      # memoria con embeddings
+ollama pull qwen3:0.6b        # modo normal (web)
+ollama pull qwen3.5:4b        # investigación / agente
+ollama pull llama3.2:3b       # CLI por voz (run_jarvis.py)
+ollama pull nomic-embed-text  # opcional: embeddings para la memoria
 python -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python -m pip install -r requirements-voice.txt   # voz local Piper (opcional)
 ```
 
-Si `sounddevice` no encuentra PortAudio, instala el paquete de audio de tu distribución. La **voz JARVIS de Iron Man** usa Fish Audio (`FISH_API_KEY` + `FISH_TTS_VOICE_ID`); si no hay clave o falla, Jarvis usa **Piper** (`piper-tts` + un modelo `.onnx` en `~/.local/share/jarvis/piper/voices/` o `PIPER_VOICE`) y luego **espeak-ng**. `JARVIS_TTS=local` fuerza la voz local; `JARVIS_TTS=fish` fuerza solo Fish.
+Guía completa (Linux + Windows + WSL2 + VS Code): [`INSTALL.md`](INSTALL.md).
 
 ## Ejecutar
 
-```bash
-python run_jarvis.py
-```
-
-Pulsa Enter, habla y pulsa Enter otra vez. Di “salir” para cerrar. En la primera interacción Faster-Whisper descarga el modelo `base`.
-
-## Configuración opcional
-
-| Variable | Valor inicial | Uso |
+| Interfaz | Comando | Qué obtienes |
 |---|---|---|
-| `JARVIS_FAST_MODEL` | `qwen3:0.6b` | Modelo rápido para modo normal |
-| `JARVIS_RESEARCH_MODEL` | `qwen3.5:4b` | Modelo de más capacidad para investigación |
-| `JARVIS_AGENT_MODEL` | `qwen3.5:4b` | Modelo de Jarvis Agente |
-| `JARVIS_EMBED_MODEL` | `nomic-embed-text` | Embeddings de memoria (si falla, usa locales) |
-| `JARVIS_MEMORY_RECALL` | `3` | Recuerdos relevantes inyectados en el agente |
-| `SEARXNG_URL` | `http://127.0.0.1:8080` | URL de SearXNG para búsquedas web en modo investigación |
-| `OLLAMA_URL` | `http://localhost:11434` | URL del servidor Ollama |
-| `JARVIS_WHISPER_MODEL` | `base` | Modelo Faster-Whisper (`tiny`, `base`, `small`, etc.) |
-| `JARVIS_WHISPER_DEVICE` | `cpu` | `cpu` o `cuda` si está disponible |
-| `JARVIS_WHISPER_COMPUTE` | `int8` | Tipo de cómputo |
-| `JARVIS_AUDIO_DEVICE` | dispositivo predeterminado | Índice/nombre de entrada de PortAudio |
-| `JARVIS_MAX_RECORD_SECONDS` | `20` | Límite de cada captura |
-| `JARVIS_TTS` | `auto` | `auto` (Fish si hay clave; si no, local), `fish`, `local`, `piper`, `espeak` o `off` |
-| `JARVIS_TTS_VOICE` | `es` | Voz de espeak-ng (por ejemplo `es`, `es+f3`, `es+f5`) |
-| `PIPER_VOICE` | vacío | Ruta al modelo de voz Piper `.onnx` |
-| `FISH_TTS_VOICE_ID` | voz JARVIS | ID de voz de Iron Man en Fish Audio |
+| **Web local** (recomendada) | `bash abrir_jarvis.sh` | Servidor en `http://127.0.0.1:8014`, levanta Ollama y SearXNG si están configurados y abre el navegador |
+| **Chat web manual** | `python run_web.py` | El mismo servidor, sin el lanzador |
+| **CLI por voz** | `python run_jarvis.py` | Push-to-talk en la terminal: Enter para hablar, Enter para terminar, «salir» para cerrar |
+| **Agente** | `python run_agent.py "tu petición"` | Ejecuta el agente local y imprime JSON con respuesta y pasos |
+| **Agente (web)** | `POST /api/agent` | El mismo agente desde la interfaz |
 
-## Estructura
+En la web: escribe o habla (botón **VOZ**), usa las sugerencias rápidas y los interruptores del panel izquierdo. En la CLI, la primera interacción descarga el modelo `base` de Faster-Whisper.
 
-- `jarvis/audio.py`: captura push-to-talk.
-- `jarvis/stt.py`: reconocimiento Faster-Whisper.
-- `jarvis/llm.py`: conversación Ollama y contexto de sesión acotado.
-- `jarvis/tts.py`: Piper/espeak y reproducción local.
-- `jarvis/voice.py`: síntesis de voz local (WAV).
-- `jarvis/memory.py`: memoria con embeddings y búsqueda por similitud.
-- `jarvis/agent.py`: agente seguro con tools y memoria.
-- `jarvis/config.py`: configuración por entorno.
-- `jarvis/app.py`: flujo, manejo de errores y tiempos por etapa.
+## Modos de la interfaz web
 
-La primera versión de voz no instala wake word ni cámara. **Jarvis Agente opcional** (`/api/agent`, `run_agent.py`) añade tools seguras + **memoria con embeddings** (semántica) sin shell ni escritura de proyecto. La voz→STT→LLM→TTS sigue siendo la base.
+| Interruptor | Qué hace |
+|---|---|
+| **Respuesta directa** | Responde solo con el dato exacto (una línea). Las cuentas exactas se resuelven con la calculadora local; el resto usa el modelo de investigación con temperatura baja. |
+| **Investigación web** | Consulta SearXNG local, añade los fragmentos al contexto y pide citas `[1]`, `[2]`. Sin SearXNG responde que no hay fuentes verificables. |
+| **Crear documento** | Activa la investigación y redacta un informe con portada, secciones, tabla y referencias; al terminar guarda un `.docx` en `~/Descargas` (o `~/Downloads`), sin sobrescribir: si el nombre existe crea `_2`, `_3`, … |
 
-## Interfaz web local con Ollama
+Además, la interfaz incluye:
 
-La página de Jarvis usa Ollama en `localhost` para responder y Faster-Whisper para transcribir el micrófono. La voz de salida es la **voz JARVIS de Iron Man** vía **Fish Audio** (`FISH_API_KEY`, `FISH_TTS_VOICE_ID`); si no hay clave o Fish falla, usa **Piper** o **espeak-ng** localmente y devuelve WAV. El micrófono y el modelo Ollama siguen siendo locales; Fish Audio recibe el texto para generar la voz y puede consumir créditos. La página se sirve como HTML y JavaScript, sin compilación ni instalación de Node.js.
+- **Mi perfil**: nombre, estudios, semestre, lenguajes, objetivos y preferencias de explicación; se guarda en `.jarvis-profile.json` y se inyecta en el system prompt. Botón **Probar voz JARVIS** y **Borrar todo**.
+- **WhatsApp**: prepara un mensaje con teléfono y texto y abre `wa.me` para que lo revises y envíes tú.
+- **Respuestas en Markdown** con botones para copiar el texto o guardarlo como Word.
+- **Botón Limpiar**: borra solo la conversación de la pestaña actual.
 
-La clave de Fish Audio se guarda como `FISH_API_KEY=...` en `.env`, dentro de la carpeta del proyecto. Nunca la pongas en el frontend ni la compartas. `JARVIS_TTS=local` evita enviar texto a Fish.
+## Motor local exacto
 
-En **Mi perfil** hay un botón **Probar voz JARVIS** para escucharla sin enviar un mensaje. Las respuestas largas se leen hasta 3600 caracteres en lugar de quedarse en silencio.
+Además del LLM, Jarvis resuelve matemática de forma **exacta y local**, sin depender del modelo:
 
-Abre Jarvis con `~/Descargas/jarvis/abrir_jarvis.sh`. La página está en `http://127.0.0.1:8014`. El modo normal usa el modelo configurado en `JARVIS_FAST_MODEL` y el modo investigación usa `JARVIS_RESEARCH_MODEL`; ambos deben estar descargados en Ollama. El interruptor **Respuesta directa** hace que Jarvis conteste solo el dato exacto —por ejemplo, «12 de octubre de 1492»— sin explicaciones ni contexto; usa el modelo de investigación (4B) para mayor precisión. Las operaciones aritméticas se resuelven con una calculadora local exacta, sin pasar por el modelo. También resuelve **cálculo diferencial** con SymPy —derivadas, límites, tangentes y normales, puntos críticos e inflexión, asíntotas, implícitas, parciales, gradientes, series de Taylor/Maclaurin, integrales y ecuaciones diferenciales— y muestra los pasos. En investigación, Jarvis busca la pregunta más reciente en la instancia local de SearXNG configurada en `SEARXNG_URL` y muestra los enlaces de las fuentes. El perfil personal se guarda en `.jarvis-profile.json` y se añade al contexto de Ollama; la conversación sigue siendo temporal. El micrófono y los modelos se procesan localmente; SearXNG consulta motores de búsqueda externos. La sección de WhatsApp abre un chat oficial `wa.me` con el mensaje prellenado para que el usuario lo revise y lo envíe manualmente.
+- **Aritmética** (`jarvis/calc.py`): detección de operaciones en lenguaje natural («cuánto es 17 × 24», «15% de 200», «raíz cuadrada de 144», «2 elevado a 10», operaciones con palabras). Sin `eval`: solo números, operadores y unas pocas funciones. Resultado en formato español.
+- **Cálculo diferencial** (`jarvis/calculus.py`, con SymPy): derivadas (simples, parciales, implícitas, por definición), límites, tangentes y normales, puntos críticos e inflexión, asíntotas, simplificación/factorización/expansión, integrales, series de Taylor, evaluación, gradiente, ecuaciones y EDO. Devuelve resultado exacto y pasos didácticos; la web lo muestra como Markdown.
 
-### Crear documentos Word
+Ambos se ejecutan antes de llamar a Ollama: si la petición es una cuenta o una derivada, la respuesta sale como `model: "calculadora"` o `model: "sympy"`.
 
-Activa **Crear documento** para usar el modelo de investigación, consultar SearXNG y generar un informe con portada, secciones, tabla cuando sea útil y referencias. Cuando termina, Jarvis guarda un `.docx` en `~/Descargas`; si el nombre ya existe, crea otro sin reemplazarlo. El interruptor usa búsqueda web automáticamente. Si la búsqueda no responde, Jarvis deja claro que el texto no tiene fuentes verificables.
+## Jarvis Agente
 
-Las respuestas usan Markdown seguro en la interfaz: se renderizan títulos, listas, tablas, código y enlaces. Cada respuesta de Jarvis permite copiar el texto o guardarlo manualmente como Word. El botón **Limpiar** elimina solo la conversación de la pestaña actual. La pantalla vacía ofrece sugerencias rápidas (resumen, explicación, investigación y documento) y cada respuesta indica el modelo y el tiempo empleado.
+Agente local-first pensado para leer y analizar el proyecto **sin riesgo**:
 
-### Jarvis Agente y memoria
+- **Herramientas permitidas**: `list_files`, `read_file`, `search_text`, `web_search` (SearXNG), `calculate`, `calculus`, `search_memory`, `write_memory`.
+- **Prohibido por diseño**: shell, borrado, escritura en el proyecto, lectura de secretos (`.env`, `.jarvis-profile.json`, `.git`, `.venv`, llaves, tokens, logs) y rutas fuera del workspace.
+- **Workspace**: la raíz del proyecto (o `JARVIS_AGENT_WORKSPACE`); `max_steps` limitado a 1–12 (por defecto 6); modelo `JARVIS_AGENT_MODEL` (por defecto el de investigación).
+- **Memoria**: recuerda automáticamente lo relevante de `.jarvis-memory.json` y puede guardar recuerdos nuevos con `write_memory` (rechaza secretos).
 
-```bash
-python run_agent.py "revisa el proyecto y dime qué falta"
-curl -X POST http://127.0.0.1:8014/api/agent \
-  -H 'Content-Type: application/json' \
-  -d '{"question":"¿qué recuerdas de mi proyecto?","max_steps":6}'
+Tareas de prueba guiadas: [`TAREAS.md`](TAREAS.md).
+
+## Configuración
+
+Todo se configura por variables de entorno (archivo `.env` en la raíz, copia de `.env.example`). Solo se leen las claves permitidas.
+
+| Variable | Valor por defecto | Uso |
+|---|---|---|
+| `JARVIS_FAST_MODEL` | `qwen3:0.6b` | Modelo para modo normal y streaming |
+| `JARVIS_RESEARCH_MODEL` | `qwen3.5:4b` | Modelo para investigación, documento y modo directo |
+| `OLLAMA_MODEL` | `llama3.2:3b` | Modelo de la CLI por voz (`run_jarvis.py`) |
+| `OLLAMA_URL` | `http://127.0.0.1:11434` | Servidor Ollama (la CLI usa `http://localhost:11434`) |
+| `SEARXNG_URL` | `http://127.0.0.1:8080` | SearXNG para investigación y `web_search` |
+| `JARVIS_OLLAMA_TIMEOUT` | `240` | Segundos de espera de `/api/chat` |
+| `JARVIS_OLLAMA_KEEP_ALIVE` | `5m` | `keep_alive` de Ollama (`0` descarga tras responder) |
+| `JARVIS_NUM_PREDICT` | `1024` | Tokens máximos por respuesta normal |
+| `JARVIS_NUM_CTX` | `8192` | Ventana de contexto de Ollama |
+| `JARVIS_AGENT_MODEL` | modelo de investigación | Modelo del agente |
+| `JARVIS_AGENT_MAX_STEPS` | `6` | Pasos del agente (1–12) |
+| `JARVIS_EMBED` | `auto` | `auto`/`off`: embeddings de memoria vía Ollama o respaldo local |
+| `JARVIS_EMBED_MODEL` | `nomic-embed-text` | Modelo de embeddings de Ollama |
+| `JARVIS_MEMORY_MAX` | `500` | Máximo de recuerdos guardados |
+| `JARVIS_MEMORY_RECALL` | `3` | Recuerdos recuperados automáticamente por consulta |
+| `JARVIS_WHISPER_MODEL` | `base` | Modelo Faster-Whisper (`tiny`, `base`, `small`, …) |
+| `JARVIS_WHISPER_DEVICE` / `JARVIS_WHISPER_COMPUTE` | `cpu` / `int8` | Dispositivo y cómputo de Whisper |
+| `JARVIS_LANGUAGE` | `es` | Idioma de STT y respuestas |
+| `JARVIS_MAX_RECORD_SECONDS` | `20` | Límite de cada captura de la CLI |
+| `JARVIS_SAMPLE_RATE` / `JARVIS_AUDIO_DEVICE` | `16000` / predeterminado | Muestreo y dispositivo de entrada |
+| `JARVIS_TTS` | `auto` | Motor de voz: `auto`, `piper`, `espeak`, `local`, `fish`, `jarvis`, `off` |
+| `JARVIS_TTS_VOICE` | `es` | Voz de espeak-ng (p. ej. `es`, `es+f3`) |
+| `PIPER_VOICE` / `PIPER_BIN` / `ESPEAK_BIN` | vacío | Modelo `.onnx` de Piper y rutas de los binarios |
+| `FISH_API_KEY` | vacío | Voz de Fish Audio en la web (consume créditos) |
+| `FISH_TTS_MODEL` / `FISH_TTS_VOICE_ID` | `s2.1-pro-free` / `ae74d1…d179` | Modelo y voz de Fish Audio |
+
+## Estructura del proyecto
+
+```
+jarvis/
+  agent.py       Jarvis Agente: tools seguras, workspace acotado, sin shell
+  app.py         Bucle de la CLI por voz (Enter → STT → LLM → TTS)
+  audio.py       Captura push-to-talk en memoria (16 kHz mono float32)
+  calc.py        Calculadora aritmética exacta (AST seguro, sin eval)
+  calculus.py    Cálculo diferencial con SymPy (derivadas, límites, EDO…)
+  config.py      Configuración de la CLI por variables de entorno
+  docx_export.py Genera .docx desde Markdown con solo stdlib (zipfile)
+  llm.py         Cliente Ollama para la CLI (historial acotado)
+  memory.py      Memoria local con embeddings y búsqueda por similitud
+  prompts.py     Prompts de respuesta directa y utilidades
+  stt.py         STT Faster-Whisper (con shim de compatibilidad PyAV 19)
+  tts.py         Reproducción de voz local en la CLI (sounddevice/ffplay/aplay)
+  voice.py       Sintetización local Piper/espeak-ng para la web
+run_web.py       Servidor web local (puerto 8014) y todas las APIs
+run_jarvis.py    Entrada de la CLI por voz
+run_agent.py     Entrada del agente (CLI)
+web/             Interfaz: index.html + main.js + src/style.css (sin build)
+searxng/         Compose de SearXNG para búsqueda local
+tests/           Pruebas unittest (agente, calc, calculus, docx, memoria, prompts)
+TAREAS.md        Lista de tareas para probar el agente y los modos
+INSTALL.md       Guía de instalación completa
+AGENTS.md        Guía técnica para agentes de programación
 ```
 
-El agente usa `JARVIS_AGENT_MODEL` (por defecto `qwen3.5:4b`) y tools seguras: `list_files`, `read_file`, `search_text`, `web_search`, `search_memory` y `write_memory`. **No tiene shell, no borra, no escribe el proyecto y bloquea secretos.** La memoria se guarda en `.jarvis-memory.json` (0600) y se recupera por **embeddings** (`nomic-embed-text` o un vectorizador local si Ollama no está disponible). Los recuerdos relevantes se añaden al contexto del agente (`JARVIS_MEMORY_RECALL`).
-
-### Desarrollo
+## Verificación
 
 ```bash
-.venv/bin/pip install -r requirements-dev.txt
-.venv/bin/ruff check .
-.venv/bin/pytest -q
-.venv/bin/mypy
+python -m compileall -q jarvis run_web.py run_jarvis.py run_agent.py
+node --check web/main.js          # o: cd web && npm run build
+ruff check .                      # lint (configurado en pyproject.toml)
+python -m unittest discover -s tests -v
+curl -fsS http://127.0.0.1:8014/api/health
 ```
 
-La configuración está en `pyproject.toml`; no convierte a Jarvis en un paquete instalable.
+La CI (`.github/workflows/ci.yml`) ejecuta los tres primeros pasos y las pruebas en Ubuntu con Python 3.10 y Node 24.
 
-### Verificación de la interfaz
+## Privacidad y seguridad
 
-El servidor usa los archivos estáticos `web/index.html` y `web/main.js`. Para revisar su sintaxis, sin construir una interfaz distinta, ejecuta:
+- **Local-first**: audio, transcripción, LLM y memoria están en tu máquina. Solo salen de ella las llamadas explícitas: Fish Audio (voz web), SearXNG (búsqueda) y las APIs nubes si configuras `OPENAI_API_KEY`/`ANTHROPIC_API_KEY` (no usadas por defecto).
+- **Sin secretos en el frontend**: `FISH_API_KEY` vive solo en `.env` y nunca se imprime ni se envía al navegador.
+- **Archivos privados**: `.jarvis-profile.json`, `.jarvis-memory.json` y logs se ignoran en git y se escriben con permisos `0600`.
+- **Respuestas seguras**: cabeceras CSP y `no-referrer`, validación de payloads, límites de tamaño y sanitización de nombres de archivo.
+- **Agente sin shell**: no puede borrar, escribir el proyecto ni leer `.env`, `.git`, `.venv`, llaves o tokens.
 
-```bash
-cd ~/Descargas/jarvis/web
-npm run build
-```
+## Limitaciones conocidas
 
-### Búsqueda web local con SearXNG (CachyOS/Arch)
+- No hay wake word, cámara ni memoria persistente entre sesiones distintas de la CLI (la memoria de la web sí persiste en `.jarvis-memory.json`).
+- La voz de la web requiere Fish Audio o un motor local instalado; si no hay ninguno, la respuesta es solo texto.
+- La web solo se probó en Linux. En Windows/WSL2 la guía de `INSTALL.md` es *best-effort*.
+- `npm run build` solo verifica la sintaxis (`node --check main.js`); no hay build ni empaquetado.
 
-Instala Podman y el proveedor Compose:
+## Documentación relacionada
 
-```bash
-sudo pacman -S podman podman-compose
-```
-
-Genera el secreto de la instancia y levanta SearXNG:
-
-```bash
-cd ~/Descargas/jarvis/searxng
-printf 'SEARXNG_SECRET=%s\n' "$(openssl rand -hex 32)" > .env
-podman-compose up -d
-```
-
-Comprueba que la instancia responda en `http://127.0.0.1:8080`. Después abre Jarvis, activa **Modo investigación** y pregunta algo. El archivo `settings.yml` de esta carpeta ya habilita el formato JSON que usa Jarvis. Cuando Podman Compose y el `.env` existan, el lanzador intentará iniciar SearXNG automáticamente.
-
-## Licencia
-
-Jarvis MK 2 se distribuye bajo la licencia **MIT**. Puedes usar, copiar, modificar, fusionar, publicar, distribuir, sublicenciar y vender el software, siempre que conserves el aviso de copyright y la licencia. El software se entrega **sin garantía**.
-
-Consulta [`LICENSE`](LICENSE) para el texto completo.
+- [`INSTALL.md`](INSTALL.md) — instalación y configuración paso a paso.
+- [`TAREAS.md`](TAREAS.md) — tareas para probar el agente, los modos y la seguridad.
+- [`AGENTS.md`](AGENTS.md) — referencia técnica (endpoints, módulos, tests, CI).
+- `LICENSE` — licencia MIT.
