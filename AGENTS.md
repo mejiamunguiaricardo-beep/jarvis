@@ -51,7 +51,7 @@
 
 ## `web/` — quirks
 
-- Se sirve **`index.html` + `main.js`** (`/main.js?v=13`, `defer`) + `web/src/style.css` (`/src/style.css?v=9`), **sin compilación**; **no `web/dist`**; JS real `web/main.js`. `web/package.json` (`jarvis-web`) solo `npm run check`/`build`=`node --check main.js`, sin deps.
+- Se sirve **`index.html` + `main.js`** (`/main.js?v=13`, `defer`) + `web/src/style.css` (`/src/style.css?v=10`, rediseño MK 2: un solo CSS legible, sin build); **no `web/dist`**; JS real `web/main.js`. `web/package.json` (`jarvis-web`) solo `npm run check`/`build`=`node --check main.js`, sin deps.
 - **`npm run build` NO Vite**: `check`=`node --check main.js`, `build`=`npm run check`. No `tsc`, no tests. Vite dev no es flujo soportado.
 - Funciones de `main.js`: reloj, animación del núcleo (canvas), **Markdown seguro** (títulos, listas, tablas, código, enlaces), streaming NDJSON (`/api/chat-stream`) salvo investigación/documento (usan `/api/chat`), toggles `#brief-mode`/`#research-mode`/`#document-mode` (crear documento fuerza investigación y desactiva brief), panel de perfil (`/api/profile`), WhatsApp (`wa.me`), micrófono (`MediaRecorder` → base64 → `/api/transcribe`), voz (`/api/speak`, hasta 3600 chars, `#voice` activa/desactiva), exportar Word (`/api/document`), copiar, limpiar conversación, contador de mensajes, sugerencias rápidas.
 
