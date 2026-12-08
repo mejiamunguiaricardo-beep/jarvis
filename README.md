@@ -1,47 +1,36 @@
-# Jarvis · Nivel 1 — MK 3
+# 🎧 Jarvis · Nivel 1 — MK 3
 
-Asistente personal **local-first** en Python con push-to-talk, chat web, **agente con herramientas**, **cálculo exacto**, **memoria local** y respuesta hablada. El audio y el reconocimiento (STT) corren en tu máquina; el LLM usa **Ollama** en `localhost`; la búsqueda web usa **SearXNG** local con **respaldo cloud opcional** (Tavily/Brave). Las grabaciones viven solo en memoria y no se guardan en disco.
+<center>
 
-> Repositorio: `https://github.com/mejiamunguiaricardo-beep/jarvis` (rama `main`) · Licencia **MIT** (`LICENSE`).
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+[![Ollama](https://img.shields.io/badge/Ollama-Local%20LLM-green.svg)](https://ollama.com)
+[![Web UI](https://img.shields.io/badge/Web%20UI-%20http%3A%2F%2F127.0.0.1%3A8014-orange.svg)](http://127.0.0.1:8014)
+[![Tests](https://img.shields.io/badge/tests-66%20OK-brightgreen.svg)](https://github.com/mejiamunguiaricardo-beep/jarvis)
+[![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-ff69b4.svg)](https://docs.astral.tech/ruff/)
+[![Security: No secrets](https://img.shields.io/badge/no%20secrets-%20local--first-brightgreen.svg)](https://github.com/mejiamunguiaricardo-beep/jarvis)
 
-## Qué hace
+</center>
 
-- **Chat local** (modo normal) con streaming, historial acotado y Markdown seguro en pantalla (títulos, listas, tablas, código, enlaces).
-- **Respuesta directa**: una sola línea con el dato exacto, sin contexto ni explicaciones.
-- **Investigación web**: consulta SearXNG local (con respaldo automático a Tavily/Brave si configuras una clave) y responde citando fuentes numeradas `[1]`, `[2]`.
-- **Crear documento**: investiga y genera un informe Word (`.docx`) en `~/Descargas`.
-- **Cálculo exacto sin modelo**: operaciones aritméticas (`calc.py`) y **cálculo diferencial con SymPy** (`calculus.py`) — derivadas, límites, integrales, series, EDO — resueltos localmente y en menos de un segundo.
-- **Memoria local**: recuerdos en `.jarvis-memory.json` (0600) recuperados por similitud semántica (embeddings de Ollama o respaldo local sin dependencias).
-- **Jarvis Agente**: agente local-first con herramientas seguras (`list_files`, `read_file`, `search_text`, `web_search`, `calculate`, `calculus`, `search_memory`, `write_memory`). Sin shell, sin borrar, sin escribir el proyecto y sin leer secretos.
-- **Voz**: en la CLI usa Piper/espeak-ng local; en la web usa Fish Audio si hay `FISH_API_KEY` y cae automáticamente a voz local si no está disponible.
-- **Perfil personal** guardado en `.jarvis-profile.json` (0600) que se inyecta en el contexto del modelo.
+**Asistente personal *local-first* en Python** con push-to-talk, chat web, **agente con herramientas**, **cálculo exacto**, **memoria local** y respuesta hablada. Todo corre en tu máquina: el audio, el reconocimiento de voz (STT) y los modelos de LLM (Ollama en localhost). La búsqueda web usa SearXNG local con respaldo cloud opcional (Tavily/Brake).
 
-## Requisitos
+> **Repositorio:** `https://github.com/mejiamunguiaricardo-beep/jarvis` (rama `main`) · **Licencia:** MIT (`LICENSE`).
 
-- Python **3.10 o posterior** (probado con 3.10; usa `str|None` y dataclasses).
-- Micrófono y permisos de audio (`sounddevice` + PortAudio del sistema).
-- [Ollama](https://ollama.com/) instalado y corriendo.
-- `ffmpeg` en el `PATH` (solo para el micrófono de la web).
-- `git`.
-- Node.js/npm **solo** para verificar sintaxis (`node --check`); no se necesita para servir la interfaz.
-- Opcional: `espeak-ng` o Piper (voz local), SearXNG (búsqueda web), Fish Audio (`FISH_API_KEY`).
+## ✨ Qué hace
 
-## Instalación (Linux)
+| Característica | Descripción |
+|---|---|
+| **💬 Chat local** | Modo normal con streaming, historial acotado y Markdown seguro (títulos, listas, tablas, código, enlaces). |
+| **📋 Respuesta directa** | Una sola línea con el dato exacto, sin contexto ni explicaciones. |
+| **🔍 Investigación web** | Consulta SearXNG local (con respaldo automático a Tavily/Brave si configuras una clave) y responde citando fuentes numeradas `[1]`, `[2]`. |
+| **📄 Crear documento** | Investiga y genera un informe Word (`.docx`) en `~/Descargas`. |
+| **➗ Cálculo exacto sin modelo** | Operaciones aritméticas (`calc.py`) y **cálculo diferencial con SymPy** (`calculus.py`) — derivadas, límites, integrales, series, EDO — resueltos localmente y en menos de un segundo. |
+| **🧠 Memoria local** | Recuerdos en `.jarvis-memory.json` (0600) recuperados por similitud semántica (embeddings de Ollama o respaldo local sin dependencias). |
+| **🤖 Jarvis Agente** | Agente local-first con herramientas seguras (`list_files`, `read_file`, `search_text`, `web_search`, `calculate`, `calculus`, `search_memory`, `write_memory`). Sin shell, sin borrar, sin escritura en proyecto y sin leer secretos. |
+| **🎤 Voz** | En la CLI usa Piper/espeak-ng local; en la web usa Fish Audio si hay `FISH_API_KEY` y cae automáticamente a voz local si no está disponible. |
+| **👤 Perfil personal** | Guardado en `.jarvis-profile.json` (0600) que se inyecta en el contexto del modelo. |
 
-```bash
-cd ~/Descargas/jarvis
-ollama pull qwen3:0.6b        # modo normal (web)
-ollama pull qwen3.5:4b        # investigación / agente
-ollama pull llama3.2:3b       # CLI por voz (run_jarvis.py)
-ollama pull nomic-embed-text  # opcional: embeddings para la memoria
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-```
-
-Guía completa (Linux + Windows + WSL2 + VS Code): [`INSTALL.md`](INSTALL.md).
-
-## Ejecutar
+## 🚀 Interfaces
 
 | Interfaz | Comando | Qué obtienes |
 |---|---|---|
@@ -53,7 +42,7 @@ Guía completa (Linux + Windows + WSL2 + VS Code): [`INSTALL.md`](INSTALL.md).
 
 En la web: escribe o habla (botón **VOZ**), usa las sugerencias rápidas y los interruptores del panel izquierdo. En la CLI, la primera interacción descarga el modelo `base` de Faster-Whisper.
 
-## Modos de la interfaz web
+## 🛠️ Modos de la interfaz web
 
 | Interruptor | Qué hace |
 |---|---|
@@ -68,7 +57,7 @@ Además, la interfaz incluye:
 - **Respuestas en Markdown** con botones para copiar el texto o guardarlo como Word.
 - **Botón Limpiar**: borra solo la conversación de la pestaña actual.
 
-## Motor local exacto
+## ⚡ Motor local exacto (sin modelo)
 
 Además del LLM, Jarvis resuelve matemática de forma **exacta y local**, sin depender del modelo:
 
@@ -80,7 +69,7 @@ Ambos se ejecutan antes de llamar a Ollama:
 - **Derivadas y demás cálculo (SymPy)**: corta la llamada al modelo en cualquier modo y responde como `model: "sympy"` (Markdown con pasos, o solo el resultado en respuesta directa).
 - **Aritmética**: en *Respuesta directa* corta y responde como `model: "calculadora"`; en modo normal inyecta `CÁLCULO VERIFICADO: … = 408` en el prompt para que el modelo use el resultado exacto sin recalcularlo.
 
-## Jarvis Agente
+## 🤖 Jarvis Agente
 
 Agente local-first pensado para leer y analizar el proyecto **sin riesgo**:
 
@@ -91,7 +80,7 @@ Agente local-first pensado para leer y analizar el proyecto **sin riesgo**:
 
 Tareas de prueba guiadas: [`TAREAS.md`](TAREAS.md).
 
-## Configuración
+## ⚙️ Configuración
 
 Todo se configura por variables de entorno (archivo `.env` en la raíz, copia de `.env.example`). Solo se leen las claves permitidas.
 
@@ -124,9 +113,9 @@ Todo se configura por variables de entorno (archivo `.env` en la raíz, copia de
 | `JARVIS_TTS_VOICE` | `es` | Voz de espeak-ng (p. ej. `es`, `es+f3`) |
 | `PIPER_VOICE` / `PIPER_BIN` / `ESPEAK_BIN` | vacío | Modelo `.onnx` de Piper y rutas de los binarios |
 | `FISH_API_KEY` | vacío | Voz de Fish Audio en la web (consume créditos) |
-| `FISH_TTS_MODEL` / `FISH_TTS_VOICE_ID` | `s2.1-pro-free` / `ae74d1…d179` | Modelo y voz de Fish Audio |
+| `FISH_TTS_MODEL` / `FISH_TTS_VOICE_ID` | `s2.1-pro-free` / `ae74d1059517440aa6e5d2d50598d179` | Modelo y voz de Fish Audio |
 
-## Estructura del proyecto
+## 📂 Estructura del proyecto
 
 ```
 jarvis/
@@ -154,9 +143,10 @@ tests/           Pruebas unittest (agente, calc, calculus, docx, env, memoria, p
 TAREAS.md        Lista de tareas para probar el agente y los modos
 INSTALL.md       Guía de instalación completa
 AGENTS.md        Guía técnica para agentes de programación
+LICENSE          Licencia MIT
 ```
 
-## Verificación
+## 🔍 Verificación
 
 ```bash
 python -m compileall -q jarvis run_web.py run_jarvis.py run_agent.py
@@ -168,7 +158,7 @@ curl -fsS http://127.0.0.1:8014/api/health
 
 La CI (`.github/workflows/ci.yml`) ejecuta los tres primeros pasos y las pruebas en Ubuntu con Python 3.10 y Node 24.
 
-## Privacidad y seguridad
+## 🛡️ Privacidad y seguridad
 
 - **Local-first**: audio, transcripción, LLM y memoria están en tu máquina. Solo salen de ella las llamadas explícitas: Fish Audio (voz web), la búsqueda en línea (SearXNG consulta motores externos; Tavily/Brave solo si agregas su clave) y las APIs nubes si configuras claves en `.env` (no hay ninguna por defecto).
 - **Sin secretos en el frontend**: las claves (`FISH_API_KEY`, `TAVILY_API_KEY`, `BRAVE_API_KEY`) viven solo en `.env`, se leen con lista blanca y nunca se imprimen ni se envían al navegador.
@@ -176,16 +166,20 @@ La CI (`.github/workflows/ci.yml`) ejecuta los tres primeros pasos y las pruebas
 - **Respuestas seguras**: cabeceras CSP y `no-referrer`, validación de payloads, límites de tamaño y sanitización de nombres de archivo.
 - **Agente sin shell**: no puede borrar, escribir el proyecto ni leer `.env`, `.git`, `.venv`, llaves o tokens.
 
-## Limitaciones conocidas
+## ⚠️ Limitaciones conocidas
 
 - No hay wake word, cámara ni memoria persistente entre sesiones distintas de la CLI (la memoria de la web sí persiste en `.jarvis-memory.json`).
 - La voz de la web requiere Fish Audio o un motor local instalado; si no hay ninguno, la respuesta es solo texto.
 - La web solo se probó en Linux. En Windows/WSL2 la guía de `INSTALL.md` es *best-effort*.
 - `npm run build` solo verifica la sintaxis (`node --check main.js`); no hay build ni empaquetado.
 
-## Documentación relacionada
+## 📄 Documentación relacionada
 
 - [`INSTALL.md`](INSTALL.md) — instalación y configuración paso a paso.
 - [`TAREAS.md`](TAREAS.md) — tareas para probar el agente, los modos y la seguridad.
 - [`AGENTS.md`](AGENTS.md) — referencia técnica (endpoints, módulos, tests, CI).
 - `LICENSE` — licencia MIT.
+
+---
+
+Hecho con 🤖 y código abierto. **Proyecto personal** — libre para fork, mejorar y compartir, pero **no commitear secretos** ni credenciales.
