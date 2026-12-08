@@ -21,6 +21,7 @@
 | `espeak-ng` o Piper | opcional | Voz local (CLI y web) |
 | Fish Audio | opcional, con `FISH_API_KEY` | Voz de la web (consume créditos) |
 | SearXNG | opcional | Modo investigación / crear documento / `web_search` |
+| Clave Tavily o Brave | opcional, gratis | Respaldo de búsqueda si SearXNG no está (solo la clave en `.env`) |
 | `sympy>=1.12` | en `requirements.txt` | Motor de cálculo diferencial |
 
 ### Modelos Ollama
@@ -138,12 +139,23 @@ python run_web.py                   # http://127.0.0.1:8014
 
 ## Modo investigación web (opcional, no 100% offline)
 
+El orden por defecto es **`JARVIS_SEARCH=auto`**: SearXNG local → Tavily → Brave (los dos últimos solo si tienen clave). Si el primero falla o está vacío, Jarvis intenta el siguiente.
+
+**Opción A — SearXNG local (sin claves):**
+
 1. **SearXNG** local en `http://127.0.0.1:8080` con `format=json`.
 2. `searxng/` usa Podman Compose: `podman`, `podman-compose`. `searxng/.env` lleva `SEARXNG_SECRET` (no commitear).
 3. `podman-compose up -d` y comprueba `SEARXNG_URL`.
-4. Si SearXNG no responde, Jarvis lo indica y en modo documento sigue con vacío (sin inventar fuentes).
 
-SearXNG consulta motores externos: es el único punto por el que salen datos de búsqueda (además de la voz de Fish Audio).
+**Opción B — API en la nube (clave gratis, sin contenedores):**
+
+1. Crea una clave gratuita en [app.tavily.com](https://app.tavily.com) (≈1000 búsquedas/mes) o en [Brave Search API](https://brave.com/search/api/) (free tier).
+2. Agrégala en `.env`: `TAVILY_API_KEY=tvly-…` o `BRAVE_API_KEY=…`.
+3. Con `JARVIS_SEARCH=auto` se usa **solo si SearXNG falla**; con `JARVIS_SEARCH=tavily` (o `brave`) se usa directamente; con `off` se desactiva la búsqueda.
+
+Si ningún proveedor responde, Jarvis responde «Búsqueda web no disponible: …» y en modo documento sigue con vacío (sin inventar fuentes).
+
+Los datos de búsqueda salen de tu máquina: SearXNG consulta motores externos, y Tavily/Brave reciben tu consulta (además de la voz de Fish Audio). `GET /api/health` muestra `search: {mode, searxng, tavily, brave}` sin exponer claves.
 
 ## Voz (opcional)
 
@@ -152,7 +164,7 @@ SearXNG consulta motores externos: es el único punto por el que salen datos de 
 
 ## Configuración `.env`
 
-`load_local_env()` lee `.env` de la raíz, usa `setdefault`, limpia comillas y **solo acepta claves permitidas**:
+`jarvis/envfile.py` (`load_local_env()`) lee `.env` de la raíz, usa `setdefault`, limpia comillas y **solo acepta claves permitidas**:
 
 ```
 FISH_API_KEY, SEARXNG_URL, OLLAMA_URL, OLLAMA_MODEL,
@@ -163,10 +175,11 @@ JARVIS_LANGUAGE, JARVIS_OLLAMA_TIMEOUT, JARVIS_OLLAMA_KEEP_ALIVE,
 JARVIS_NUM_PREDICT, JARVIS_NUM_CTX,
 JARVIS_AGENT_MODEL, JARVIS_AGENT_MAX_STEPS,
 JARVIS_EMBED, JARVIS_EMBED_MODEL, JARVIS_MEMORY_MAX, JARVIS_MEMORY_RECALL,
-JARVIS_TTS, JARVIS_TTS_VOICE, PIPER_VOICE, PIPER_BIN, ESPEAK_BIN
+JARVIS_TTS, JARVIS_TTS_VOICE, PIPER_VOICE, PIPER_BIN, ESPEAK_BIN,
+JARVIS_SEARCH, TAVILY_API_KEY, BRAVE_API_KEY
 ```
 
-Además, la CLI por voz lee directamente del entorno: `JARVIS_SAMPLE_RATE`, `JARVIS_MAX_RECORD_SECONDS`, `JARVIS_AUDIO_DEVICE`.
+Lo cargan `run_web.py` (servidor web) y `run_agent.py` (CLI del agente), de modo que ambos respetan el `.env`. Además, la CLI por voz lee directamente del entorno: `JARVIS_SAMPLE_RATE`, `JARVIS_MAX_RECORD_SECONDS`, `JARVIS_AUDIO_DEVICE`.
 
 **No pongas claves en el frontend ni las imprimas.** `searxng/.env` lleva `SEARXNG_SECRET`. `.jarvis-profile.json` (perfil) y `.jarvis-memory.json` (recuerdos) son personales: se ignoran en git y se escriben con permisos `0600`.
 
@@ -203,7 +216,8 @@ CI (`.github/workflows/ci.yml`): Ubuntu, Python 3.10, Node 24 → `compileall`, 
 | El primer STT tarda mucho | Descarga del modelo `base`; usa `JARVIS_WHISPER_MODEL=tiny` para probar |
 | «Ollama no pudo responder» / HTTP 404 | Modelo no descargado: `ollama pull <modelo>` (p. ej. `qwen3:0.6b`, `qwen3.5:4b`) |
 | Timeout de Ollama | Sube `JARVIS_OLLAMA_TIMEOUT`, usa un modelo más rápido o desactiva investigación |
-| «No pude conectar con SearXNG» / HTTP 403 | `podman-compose up -d` en `searxng/` y revisa `settings.yml` (formato `json`) |
+| «Búsqueda web no disponible: …» | SearXNG caído y sin claves: levanta SearXNG o agrega `TAVILY_API_KEY`/`BRAVE_API_KEY` en `.env` |
+| «SearXNG HTTP 403» | `podman-compose up -d` en `searxng/` y revisa `settings.yml` (formato `json`) |
 | `POST /api/speak` responde 500 | Falta `FISH_API_KEY` en `.env` (o usa voz local con `espeak-ng`/Piper) |
 | La memoria no encuentra recuerdos | Descarga `nomic-embed-text` o deja `JARVIS_EMBED=auto` para el respaldo local |
 | `npm run build` falla | Solo verifica `web/main.js`; revisa el error de sintaxis de Node |

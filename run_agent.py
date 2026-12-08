@@ -3,6 +3,7 @@ import json
 import sys
 
 from jarvis.agent import run_agent
+from jarvis.envfile import load_local_env
 
 
 def main(argv=None):
@@ -10,6 +11,7 @@ def main(argv=None):
     if not argv:
         print("Uso: python run_agent.py \"tu petición\"")
         return 2
+    load_local_env()
     question = " ".join(argv).strip()
     try:
         result = run_agent(question)

@@ -33,7 +33,7 @@ También puedes pegar la petición en el chat normal: si necesita archivos, píd
 9. **Comparar**: “Compara esas fuentes y dime en qué coinciden.”
 10. **Citar**: “Hazme un resumen con referencias [1], [2], [3].”
 
-**Qué prueba:** `web_search` + SearXNG + citas.
+**Qué prueba:** `web_search` (SearXNG o Tavily/Brave si hay clave) + citas.
 **Esperado:** URLs reales, datos externos tratados como no confiables.
 
 ## Nivel 4 · Código

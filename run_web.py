@@ -18,7 +18,9 @@ from jarvis.agent import run_agent
 from jarvis.calc import detect_calculation
 from jarvis.calculus import SYMPY_AVAILABLE, solve_calculus
 from jarvis.docx_export import build_docx
+from jarvis.envfile import load_local_env
 from jarvis.prompts import BRIEF_INSTRUCTION, BRIEF_SYSTEM_PROMPT, brief_answer
+from jarvis.search import SearchError, search_status, search_web
 from jarvis.stt import FasterWhisperSTT
 from jarvis.voice import local_status, local_wav
 
@@ -56,30 +58,7 @@ def service_is_available(url: str) -> bool:
         return False
 
 
-def load_local_env():
-    env_file = ROOT / ".env"
-    if not env_file.exists():
-        return
-    allowed = {"FISH_API_KEY", "SEARXNG_URL", "OLLAMA_URL", "OLLAMA_MODEL",
-               "JARVIS_FAST_MODEL", "JARVIS_RESEARCH_MODEL",
-               "JARVIS_WHISPER_MODEL", "JARVIS_WHISPER_DEVICE",
-               "JARVIS_WHISPER_COMPUTE", "FISH_TTS_MODEL", "FISH_TTS_VOICE_ID",
-               "JARVIS_LANGUAGE", "JARVIS_OLLAMA_TIMEOUT", "JARVIS_OLLAMA_KEEP_ALIVE",
-               "JARVIS_NUM_PREDICT", "JARVIS_NUM_CTX", "JARVIS_AGENT_MODEL",
-               "JARVIS_AGENT_MAX_STEPS", "JARVIS_EMBED_MODEL", "JARVIS_EMBED",
-               "JARVIS_MEMORY_MAX", "JARVIS_MEMORY_RECALL", "JARVIS_TTS",
-               "JARVIS_TTS_VOICE", "PIPER_VOICE", "PIPER_BIN", "ESPEAK_BIN"}
-    for line in env_file.read_text().splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        key = key.strip()
-        if key in allowed:
-            os.environ.setdefault(key, value.strip().strip("\"'"))
-
-
-load_local_env()
+load_local_env(ROOT)
 
 OLLAMA_URL = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 SEARXNG_URL = os.getenv("SEARXNG_URL", "http://127.0.0.1:8080").rstrip("/")
@@ -240,37 +219,21 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 latest_question = latest_user
                 if not latest_question:
                     raise ValueError("Escribe una pregunta antes de activar la búsqueda web.")
-                query = urllib.parse.urlencode({"q": latest_question[:400], "format": "json", "language": "es"})
-                search_request = urllib.request.Request(
-                    SEARXNG_URL + "/search?" + query,
-                    headers={"Accept": "application/json"},
-                )
                 try:
-                    with urllib.request.urlopen(search_request, timeout=8) as response:
-                        search_data = json.loads(response.read())
-                except urllib.error.HTTPError as exc:
-                    print(f"SearXNG respondió HTTP {exc.code}", flush=True)
-                    detail = (" Activa el formato json en search.formats de settings.yml." if exc.code == 403 else "")
+                    hits = search_web(latest_question[:400], limit=4, searxng_url=SEARXNG_URL)
+                except SearchError as exc:
+                    print(f"Búsqueda web no disponible: {exc}", flush=True)
                     if not document_mode:
-                        self.send_json(502, {"error": f"SearXNG respondió HTTP {exc.code}.{detail} Comprueba que esté iniciado en {SEARXNG_URL}."})
+                        self.send_json(502, {"error": f"Búsqueda web no disponible: {exc}"})
                         return
-                    search_data = {"results": []}
-                except (urllib.error.URLError, TimeoutError):
-                    if not document_mode:
-                        self.send_json(502, {"error": f"No pude conectar con SearXNG en {SEARXNG_URL}. Comprueba que el contenedor esté iniciado."})
-                        return
-                    search_data = {"results": []}
+                    hits = []
                 excerpts = []
-                for result in search_data.get("results", [])[:4]:
-                    url = result.get("url", "")
-                    title = result.get("title") or url
-                    snippet = result.get("content", "")
-                    if not url or not snippet:
-                        continue
-                    source = {"title": title[:180], "url": url}
+                for hit in hits:
+                    source = {"title": hit.title, "url": hit.url}
                     if source not in sources:
                         sources.append(source)
-                    excerpts.append(f"[{sources.index(source) + 1}] {title}\nURL: {url}\n{snippet[:1200]}")
+                    excerpts.append(f"[{sources.index(source) + 1}] {hit.title}\n"
+                                    f"URL: {hit.url}\n{hit.snippet}")
                 if excerpts:
                     citation = "" if brief else " Incluye referencias [1], [2] en el texto."
                     messages[0]["content"] += (
@@ -654,6 +617,7 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 "models": {"normal": OLLAMA_FAST_MODEL, "investigacion": OLLAMA_RESEARCH_MODEL},
                 "agent": {"model": os.getenv("JARVIS_AGENT_MODEL", "qwen3.5:4b")},
                 "calculus": {"engine": "sympy", "available": SYMPY_AVAILABLE},
+                "search": search_status(),
                 "services": {
                     "ollama": service_is_available(OLLAMA_URL + "/api/tags"),
                     "searxng": service_is_available(SEARXNG_URL + "/search?q=jarvis&format=json"),

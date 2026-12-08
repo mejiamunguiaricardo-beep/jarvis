@@ -1,6 +1,6 @@
 # Jarvis · Nivel 1 — MK 2
 
-Asistente personal **local-first** en Python con push-to-talk, chat web, **agente con herramientas**, **cálculo exacto**, **memoria local** y respuesta hablada. El audio y el reconocimiento (STT) corren en tu máquina; el LLM usa **Ollama** en `localhost`; la búsqueda web usa **SearXNG** local. Las grabaciones viven solo en memoria y no se guardan en disco.
+Asistente personal **local-first** en Python con push-to-talk, chat web, **agente con herramientas**, **cálculo exacto**, **memoria local** y respuesta hablada. El audio y el reconocimiento (STT) corren en tu máquina; el LLM usa **Ollama** en `localhost`; la búsqueda web usa **SearXNG** local con **respaldo cloud opcional** (Tavily/Brave). Las grabaciones viven solo en memoria y no se guardan en disco.
 
 > Repositorio: `https://github.com/mejiamunguiaricardo-beep/jarvis` (rama `main`) · Licencia **MIT** (`LICENSE`).
 
@@ -8,7 +8,7 @@ Asistente personal **local-first** en Python con push-to-talk, chat web, **agent
 
 - **Chat local** (modo normal) con streaming, historial acotado y Markdown seguro en pantalla (títulos, listas, tablas, código, enlaces).
 - **Respuesta directa**: una sola línea con el dato exacto, sin contexto ni explicaciones.
-- **Investigación web**: consulta SearXNG local y responde citando fuentes numeradas `[1]`, `[2]`.
+- **Investigación web**: consulta SearXNG local (con respaldo automático a Tavily/Brave si configuras una clave) y responde citando fuentes numeradas `[1]`, `[2]`.
 - **Crear documento**: investiga y genera un informe Word (`.docx`) en `~/Descargas`.
 - **Cálculo exacto sin modelo**: operaciones aritméticas (`calc.py`) y **cálculo diferencial con SymPy** (`calculus.py`) — derivadas, límites, integrales, series, EDO — resueltos localmente y en menos de un segundo.
 - **Memoria local**: recuerdos en `.jarvis-memory.json` (0600) recuperados por similitud semántica (embeddings de Ollama o respaldo local sin dependencias).
@@ -58,7 +58,7 @@ En la web: escribe o habla (botón **VOZ**), usa las sugerencias rápidas y los 
 | Interruptor | Qué hace |
 |---|---|
 | **Respuesta directa** | Responde solo con el dato exacto (una línea). Las cuentas exactas se resuelven con la calculadora local; el resto usa el modelo de investigación con temperatura baja. |
-| **Investigación web** | Consulta SearXNG local, añade los fragmentos al contexto y pide citas `[1]`, `[2]`. Sin SearXNG responde que no hay fuentes verificables. |
+| **Investigación web** | Busca en línea (SearXNG local primero; si falla y hay clave, Tavily/Brave), añade los fragmentos al contexto y pide citas `[1]`, `[2]`. Sin ningún proveedor responde que no hay fuentes verificables. |
 | **Crear documento** | Activa la investigación y redacta un informe con portada, secciones, tabla y referencias; al terminar guarda un `.docx` en `~/Descargas` (o `~/Downloads`), sin sobrescribir: si el nombre existe crea `_2`, `_3`, … |
 
 Además, la interfaz incluye:
@@ -84,7 +84,7 @@ Ambos se ejecutan antes de llamar a Ollama:
 
 Agente local-first pensado para leer y analizar el proyecto **sin riesgo**:
 
-- **Herramientas permitidas**: `list_files`, `read_file`, `search_text`, `web_search` (SearXNG), `calculate`, `calculus`, `search_memory`, `write_memory`.
+- **Herramientas permitidas**: `list_files`, `read_file`, `search_text`, `web_search` (SearXNG o Tavily/Brave), `calculate`, `calculus`, `search_memory`, `write_memory`.
 - **Prohibido por diseño**: shell, borrado, escritura en el proyecto, lectura de secretos (`.env`, `.jarvis-profile.json`, `.git`, `.venv`, llaves, tokens, logs) y rutas fuera del workspace.
 - **Workspace**: la raíz del proyecto (o `JARVIS_AGENT_WORKSPACE`); `max_steps` limitado a 1–12 (por defecto 6); modelo `JARVIS_AGENT_MODEL` (por defecto el de investigación).
 - **Memoria**: recuerda automáticamente lo relevante de `.jarvis-memory.json` y puede guardar recuerdos nuevos con `write_memory` (rechaza secretos).
@@ -102,6 +102,9 @@ Todo se configura por variables de entorno (archivo `.env` en la raíz, copia de
 | `OLLAMA_MODEL` | `llama3.2:3b` | Modelo de la CLI por voz (`run_jarvis.py`) |
 | `OLLAMA_URL` | `http://127.0.0.1:11434` | Servidor Ollama (la CLI usa `http://localhost:11434`) |
 | `SEARXNG_URL` | `http://127.0.0.1:8080` | SearXNG para investigación y `web_search` |
+| `JARVIS_SEARCH` | `auto` | Orden de búsqueda: `auto` (SearXNG → Tavily → Brave), un proveedor fijo, u `off` |
+| `TAVILY_API_KEY` | vacío | Respaldo de búsqueda (gratis en [app.tavily.com](https://app.tavily.com)) |
+| `BRAVE_API_KEY` | vacío | Respaldo de búsqueda alternativo (API de Brave Search) |
 | `JARVIS_OLLAMA_TIMEOUT` | `240` | Segundos de espera de `/api/chat` |
 | `JARVIS_OLLAMA_KEEP_ALIVE` | `5m` | `keep_alive` de Ollama (`0` descarga tras responder) |
 | `JARVIS_NUM_PREDICT` | `1024` | Tokens máximos por respuesta normal |
@@ -134,9 +137,11 @@ jarvis/
   calculus.py    Cálculo diferencial con SymPy (derivadas, límites, EDO…)
   config.py      Configuración de la CLI por variables de entorno
   docx_export.py Genera .docx desde Markdown con solo stdlib (zipfile)
+  envfile.py     Carga segura del .env (lista blanca de claves permitidas)
   llm.py         Cliente Ollama para la CLI (historial acotado)
   memory.py      Memoria local con embeddings y búsqueda por similitud
   prompts.py     Prompts de respuesta directa y utilidades
+  search.py      Búsqueda web: SearXNG local + respaldo Tavily/Brave
   stt.py         STT Faster-Whisper (con shim de compatibilidad PyAV 19)
   tts.py         Reproducción de voz local en la CLI (sounddevice/ffplay/aplay)
   voice.py       Sintetización local Piper/espeak-ng para la web
@@ -145,7 +150,7 @@ run_jarvis.py    Entrada de la CLI por voz
 run_agent.py     Entrada del agente (CLI)
 web/             Interfaz: index.html + main.js + src/style.css (sin build)
 searxng/         Compose de SearXNG para búsqueda local
-tests/           Pruebas unittest (agente, calc, calculus, docx, memoria, prompts)
+tests/           Pruebas unittest (agente, calc, calculus, docx, env, memoria, prompts, búsqueda)
 TAREAS.md        Lista de tareas para probar el agente y los modos
 INSTALL.md       Guía de instalación completa
 AGENTS.md        Guía técnica para agentes de programación
@@ -165,8 +170,8 @@ La CI (`.github/workflows/ci.yml`) ejecuta los tres primeros pasos y las pruebas
 
 ## Privacidad y seguridad
 
-- **Local-first**: audio, transcripción, LLM y memoria están en tu máquina. Solo salen de ella las llamadas explícitas: Fish Audio (voz web), SearXNG (búsqueda) y las APIs nubes si configuras `OPENAI_API_KEY`/`ANTHROPIC_API_KEY` (no usadas por defecto).
-- **Sin secretos en el frontend**: `FISH_API_KEY` vive solo en `.env` y nunca se imprime ni se envía al navegador.
+- **Local-first**: audio, transcripción, LLM y memoria están en tu máquina. Solo salen de ella las llamadas explícitas: Fish Audio (voz web), la búsqueda en línea (SearXNG consulta motores externos; Tavily/Brave solo si agregas su clave) y las APIs nubes si configuras claves en `.env` (no hay ninguna por defecto).
+- **Sin secretos en el frontend**: las claves (`FISH_API_KEY`, `TAVILY_API_KEY`, `BRAVE_API_KEY`) viven solo en `.env`, se leen con lista blanca y nunca se imprimen ni se envían al navegador.
 - **Archivos privados**: `.jarvis-profile.json`, `.jarvis-memory.json` y logs se ignoran en git y se escriben con permisos `0600`.
 - **Respuestas seguras**: cabeceras CSP y `no-referrer`, validación de payloads, límites de tamaño y sanitización de nombres de archivo.
 - **Agente sin shell**: no puede borrar, escribir el proyecto ni leer `.env`, `.git`, `.venv`, llaves o tokens.
