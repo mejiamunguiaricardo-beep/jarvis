@@ -17,6 +17,10 @@ if ! curl -fsS "http://127.0.0.1:11434/api/tags" >/dev/null 2>&1; then
   fi
 fi
 
+if command -v docker >/dev/null 2>&1 && docker container inspect jarvis-kokoro >/dev/null 2>&1; then
+  docker start jarvis-kokoro >/dev/null 2>&1 || true
+fi
+
 if command -v podman-compose >/dev/null 2>&1 && ! curl -fsS "http://127.0.0.1:8080/search?q=jarvis&format=json" >/dev/null 2>&1; then
   if [[ -f "$PROJECT_DIR/searxng/.env" ]]; then
     echo "Iniciando SearXNG para el modo investigación…"

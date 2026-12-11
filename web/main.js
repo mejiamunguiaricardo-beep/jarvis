@@ -441,12 +441,26 @@ function renderMessages() {
       exportButton.disabled = Boolean(message.saving || message.savedFile);
       exportButton.title = message.savedFile?.location || "";
       exportButton.addEventListener("click", () => void downloadAsWord(message, exportButton));
+      const texButton = document.createElement("button");
+      texButton.className = "download-docx download-tex";
+      texButton.type = "button";
+      texButton.textContent = message.savingTex ? "Guardando .tex…" : message.savedTexFile ? "Guardado .tex" : "Guardar .tex";
+      texButton.disabled = Boolean(message.savingTex || message.savedTexFile);
+      texButton.title = message.savedTexFile?.location || "";
+      texButton.addEventListener("click", () => void downloadAsTex(message, texButton));
+      const pdfButton = document.createElement("button");
+      pdfButton.className = "download-docx download-pdf";
+      pdfButton.type = "button";
+      pdfButton.textContent = message.savingPdf ? "Guardando PDF…" : message.savedPdfFile ? "Guardado PDF" : "Guardar PDF";
+      pdfButton.disabled = Boolean(message.savingPdf || message.savedPdfFile);
+      pdfButton.title = message.savedPdfFile?.location || "";
+      pdfButton.addEventListener("click", () => void downloadAsPdf(message, pdfButton));
       const copyButton = document.createElement("button");
       copyButton.className = "copy-message";
       copyButton.type = "button";
       copyButton.textContent = "Copiar";
       copyButton.addEventListener("click", () => void copyMessage(message, copyButton));
-      actions.append(exportButton, copyButton);
+      actions.append(exportButton, texButton, pdfButton, copyButton);
       if (message.elapsed) {
         const meta = document.createElement("span");
         meta.className = "message-meta";
@@ -533,6 +547,86 @@ async function downloadAsWord(message, button = null) {
     message.saving = false;
     if (button) {
       button.textContent = "Guardar como Word";
+      button.disabled = false;
+    } else {
+      renderMessages();
+    }
+  }
+}
+
+async function downloadAsTex(message, button = null) {
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Guardando .tex…";
+  } else {
+    message.savingTex = true;
+    renderMessages();
+  }
+  try {
+    const filename = (message.filename || "").replace(/\.docx$/i, ".tex");
+    const response = await fetch("/api/latex", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content: message.content, filename }),
+    });
+    if (!response.ok) {
+      const result = await response.json();
+      throw new Error(result.error || "No pude crear el documento LaTeX.");
+    }
+    const result = await response.json();
+    message.savingTex = false;
+    message.savedTexFile = result;
+    if (button) {
+      button.textContent = "Guardado .tex";
+      button.title = result.location;
+    } else {
+      renderMessages();
+    }
+  } catch (error) {
+    showError(error instanceof Error ? error.message : "No pude crear el documento LaTeX.");
+    message.savingTex = false;
+    if (button) {
+      button.textContent = "Guardar .tex";
+      button.disabled = false;
+    } else {
+      renderMessages();
+    }
+  }
+}
+
+async function downloadAsPdf(message, button = null) {
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Guardando PDF…";
+  } else {
+    message.savingPdf = true;
+    renderMessages();
+  }
+  try {
+    const filename = (message.filename || "").replace(/\.(docx|tex)$/i, ".pdf");
+    const response = await fetch("/api/pdf", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content: message.content, filename }),
+    });
+    if (!response.ok) {
+      const result = await response.json();
+      throw new Error(result.error || "No pude crear el PDF.");
+    }
+    const result = await response.json();
+    message.savingPdf = false;
+    message.savedPdfFile = result;
+    if (button) {
+      button.textContent = "Guardado PDF";
+      button.title = result.location;
+    } else {
+      renderMessages();
+    }
+  } catch (error) {
+    showError(error instanceof Error ? error.message : "No pude crear el PDF.");
+    message.savingPdf = false;
+    if (button) {
+      button.textContent = "Guardar PDF";
       button.disabled = false;
     } else {
       renderMessages();

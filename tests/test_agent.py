@@ -1,13 +1,26 @@
 import unittest
+from pathlib import Path
+from unittest import mock
 
-from jarvis.agent import DISPATCH, PROJECT_ROOT, TOOLS, _blocked, _norm, _safe_target, tool_calculate, tool_calculus
+from jarvis.agent import (
+    DISPATCH,
+    PROJECT_ROOT,
+    TOOLS,
+    _blocked,
+    _norm,
+    _safe_target,
+    tool_calculate,
+    tool_calculus,
+    tool_graph,
+    tool_maxima,
+)
 
 
 class AgentSafePathTest(unittest.TestCase):
     def test_tools_are_only_safe_set(self):
         self.assertEqual(
             set(DISPATCH),
-            {"list_files", "read_file", "search_text", "web_search", "calculate", "calculus", "search_memory", "write_memory"},
+            {"list_files", "read_file", "search_text", "web_search", "calculate", "calculus", "graph", "maxima", "search_memory", "write_memory"},
         )
         names = {t["function"]["name"] for t in TOOLS}
         self.assertEqual(names, set(DISPATCH))
@@ -81,6 +94,31 @@ class AgentCalculusToolTest(unittest.TestCase):
     def test_ode_tool(self):
         result = tool_calculus(PROJECT_ROOT, {"operation": "ode", "expression": "y' = 2x"})
         self.assertIn("x^2", result["result"])
+
+
+class AgentGraphToolTest(unittest.TestCase):
+    def test_graph_tool_renders_and_saves(self):
+        with mock.patch("jarvis.agent.render_plot", return_value=b"png-bytes") as render, \
+                mock.patch("jarvis.agent.save_plot_png", return_value=Path("/tmp/grafica_x_2.png")) as save:
+            result = tool_graph(PROJECT_ROOT, {"expression": "x^2", "xmin": -5, "xmax": 5})
+        render.assert_called_once_with("x^2", variable=None, xmin=-5, xmax=5)
+        save.assert_called_once_with(b"png-bytes", "x^2")
+        self.assertEqual(result["file"], "/tmp/grafica_x_2.png")
+        self.assertEqual(result["bytes"], 9)
+
+    def test_graph_tool_propagates_render_errors(self):
+        with mock.patch("jarvis.agent.render_plot", side_effect=ValueError("no permitido")):
+            with self.assertRaises(ValueError):
+                tool_graph(PROJECT_ROOT, {"expression": "__import__('os')"})
+
+
+class AgentMaximaToolTest(unittest.TestCase):
+    def test_maxima_tool_delegates(self):
+        fake = {"engine": "maxima", "operation": "derivative", "result": "3*x^2", "tex": "3x^2"}
+        with mock.patch("jarvis.agent.run_maxima", return_value=fake) as run:
+            result = tool_maxima(PROJECT_ROOT, {"operation": "derivative", "expression": "x^3"})
+        run.assert_called_once_with("derivative", "x^3", variable="x", point=None)
+        self.assertEqual(result["result"], "3*x^2")
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![Ollama](https://img.shields.io/badge/Ollama-Local%20LLM-green.svg)](https://ollama.com)
 [![Web UI](https://img.shields.io/badge/Web%20UI-%20http%3A%2F%2F127.0.0.1%3A8014-orange.svg)](http://127.0.0.1:8014)
-[![Tests](https://img.shields.io/badge/tests-66%20OK-brightgreen.svg)](https://github.com/mejiamunguiaricardo-beep/jarvis)
+[![Tests](https://img.shields.io/badge/tests-92%20OK-brightgreen.svg)](https://github.com/mejiamunguiaricardo-beep/jarvis)
 [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-ff69b4.svg)](https://docs.astral.tech/ruff/)
 [![Security: No secrets](https://img.shields.io/badge/no%20secrets-%20local--first-brightgreen.svg)](https://github.com/mejiamunguiaricardo-beep/jarvis)
 
@@ -24,11 +24,21 @@
 | **📋 Respuesta directa** | Una sola línea con el dato exacto, sin contexto ni explicaciones. |
 | **🔍 Investigación web** | Consulta SearXNG local (con respaldo automático a Tavily/Brave si configuras una clave) y responde citando fuentes numeradas `[1]`, `[2]`. |
 | **📄 Crear documento** | Investiga y genera un informe Word (`.docx`) en `~/Descargas`. |
+| **📐 Documento LaTeX/PDF** | Exporta cualquier respuesta como `.tex` compilable o como **PDF directo** compilado localmente con Tectonic (botones «Guardar .tex» / «Guardar PDF»); las fórmulas `$…$` se preservan y el PDF puede incluir una gráfica generada al momento. |
+| **📈 Gráficas** | Pide «grafica x^2 de -5 a 5»: genera un PNG local (matplotlib, o gnuplot con `JARVIS_PLOT_ENGINE=gnuplot`; parser seguro, sin shell) en `~/Descargas`; también `POST /api/graph` y tool `graph` del agente. |
+| **🧮 Maxima (opcional)** | Backend CAS alterno vía tool `maxima` del agente (derivadas, integrales, límites, ecuaciones, Taylor…), con resultado y código TeX. |
 | **➗ Cálculo exacto sin modelo** | Operaciones aritméticas (`calc.py`) y **cálculo diferencial con SymPy** (`calculus.py`) — derivadas, límites, integrales, series, EDO — resueltos localmente y en menos de un segundo. |
 | **🧠 Memoria local** | Recuerdos en `.jarvis-memory.json` (0600) recuperados por similitud semántica (embeddings de Ollama o respaldo local sin dependencias). |
-| **🤖 Jarvis Agente** | Agente local-first con herramientas seguras (`list_files`, `read_file`, `search_text`, `web_search`, `calculate`, `calculus`, `search_memory`, `write_memory`). Sin shell, sin borrar, sin escritura en proyecto y sin leer secretos. |
+| **🤖 Jarvis Agente** | Agente local-first con herramientas seguras (`list_files`, `read_file`, `search_text`, `web_search`, `calculate`, `calculus`, `graph`, `maxima`, `search_memory`, `write_memory`). Sin shell, sin borrar, sin escritura en proyecto y sin leer secretos. |
 | **🎤 Voz** | En la CLI usa Piper/espeak-ng local; en la web usa Fish Audio si hay `FISH_API_KEY` y cae automáticamente a voz local si no está disponible. |
 | **👤 Perfil personal** | Guardado en `.jarvis-profile.json` (0600) que se inyecta en el contexto del modelo. |
+
+## 🔒 Ventajas frente a IA en la nube
+
+- **Sin internet obligatorio**: el chat (Ollama en localhost), el reconocimiento de voz, el cálculo exacto y la memoria/perfil en disco funcionan en tu máquina, **sin suscripción ni costo por mensaje**.
+- **Privacidad**: conversación, perfil y memoria no salen del equipo; sin telemetría de terceros en modo local.
+- **Exactitud verificable**: la calculadora y SymPy resuelven *antes* de llamar al modelo — ningún resultado matemático depende de que el LLM lo adivine.
+- **Matices honestos**: la voz Fish Audio (si la activas) sí usa internet y créditos — con Piper/Kokoro/espeak es local; la investigación consulta motores externos vía SearXNG local (Tavily/Brave son respaldo cloud opcional); la primera descarga de modelos requiere internet una sola vez (el PDF con Tectonic también descarga paquetes LaTeX la primera vez y luego usa su caché local).
 
 ## 🚀 Interfaces
 
@@ -73,7 +83,7 @@ Ambos se ejecutan antes de llamar a Ollama:
 
 Agente local-first pensado para leer y analizar el proyecto **sin riesgo**:
 
-- **Herramientas permitidas**: `list_files`, `read_file`, `search_text`, `web_search` (SearXNG o Tavily/Brave), `calculate`, `calculus`, `search_memory`, `write_memory`.
+- **Herramientas permitidas**: `list_files`, `read_file`, `search_text`, `web_search` (SearXNG o Tavily/Brave), `calculate`, `calculus`, `graph`, `maxima`, `search_memory`, `write_memory`.
 - **Prohibido por diseño**: shell, borrado, escritura en el proyecto, lectura de secretos (`.env`, `.jarvis-profile.json`, `.git`, `.venv`, llaves, tokens, logs) y rutas fuera del workspace.
 - **Workspace**: la raíz del proyecto (o `JARVIS_AGENT_WORKSPACE`); `max_steps` limitado a 1–12 (por defecto 6); modelo `JARVIS_AGENT_MODEL` (por defecto el de investigación).
 - **Memoria**: recuerda automáticamente lo relevante de `.jarvis-memory.json` y puede guardar recuerdos nuevos con `write_memory` (rechaza secretos).
@@ -109,7 +119,10 @@ Todo se configura por variables de entorno (archivo `.env` en la raíz, copia de
 | `JARVIS_LANGUAGE` | `es` | Idioma de STT y respuestas |
 | `JARVIS_MAX_RECORD_SECONDS` | `20` | Límite de cada captura de la CLI |
 | `JARVIS_SAMPLE_RATE` / `JARVIS_AUDIO_DEVICE` | `16000` / predeterminado | Muestreo y dispositivo de entrada |
-| `JARVIS_TTS` | `auto` | Motor de voz: `auto`, `piper`, `espeak`, `local`, `fish`, `jarvis`, `off` |
+| `JARVIS_TTS` | `auto` | Motor de voz: `auto`, `kokoro`, `piper`, `espeak`, `local`, `fish`, `jarvis`, `off` |
+| `KOKORO_URL` / `KOKORO_VOICE` | `http://127.0.0.1:8880` / `em_alex` | Kokoro-FastAPI local (gratis); voces en español: `ef_dora`, `em_alex`, `em_santa` |
+| `TECTONIC_BIN` / `GNUPLOT_BIN` / `MAXIMA_BIN` | vacío | Rutas opcionales a los binarios; si están vacías se buscan en el `PATH` y en `~/.local/bin` / `~/.local/share/jarvis-tools/bin` |
+| `JARVIS_PLOT_ENGINE` | `matplotlib` | Motor de gráficas del chat/agente: `matplotlib` o `gnuplot` |
 | `JARVIS_TTS_VOICE` | `es` | Voz de espeak-ng (p. ej. `es`, `es+f3`) |
 | `PIPER_VOICE` / `PIPER_BIN` / `ESPEAK_BIN` | vacío | Modelo `.onnx` de Piper y rutas de los binarios |
 | `FISH_API_KEY` | vacío | Voz de Fish Audio en la web (consume créditos) |
@@ -127,7 +140,10 @@ jarvis/
   config.py      Configuración de la CLI por variables de entorno
   docx_export.py Genera .docx desde Markdown con solo stdlib (zipfile)
   envfile.py     Carga segura del .env (lista blanca de claves permitidas)
+  graphing.py    Gráficas PNG de funciones con matplotlib (parser seguro)
+  latex_export.py Genera .tex desde Markdown con solo stdlib
   llm.py         Cliente Ollama para la CLI (historial acotado)
+  maxima_math.py Backend opcional Maxima (subproceso batch acotado, con TeX)
   memory.py      Memoria local con embeddings y búsqueda por similitud
   prompts.py     Prompts de respuesta directa y utilidades
   search.py      Búsqueda web: SearXNG local + respaldo Tavily/Brave
@@ -139,7 +155,7 @@ run_jarvis.py    Entrada de la CLI por voz
 run_agent.py     Entrada del agente (CLI)
 web/             Interfaz: index.html + main.js + src/style.css (sin build)
 searxng/         Compose de SearXNG para búsqueda local
-tests/           Pruebas unittest (agente, calc, calculus, docx, env, memoria, prompts, búsqueda)
+tests/           Pruebas unittest (agente, calc, calculus, docx, latex, gráficas, env, memoria, prompts, búsqueda)
 TAREAS.md        Lista de tareas para probar el agente y los modos
 INSTALL.md       Guía de instalación completa
 AGENTS.md        Guía técnica para agentes de programación

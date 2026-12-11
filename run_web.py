@@ -19,6 +19,9 @@ from jarvis.calc import detect_calculation
 from jarvis.calculus import SYMPY_AVAILABLE, solve_calculus
 from jarvis.docx_export import build_docx
 from jarvis.envfile import load_local_env
+from jarvis.graphing import GRAPH_AVAILABLE, detect_graph_request, find_gnuplot, graph_markdown, render_plot
+from jarvis.latex_export import build_pdf, build_tex, find_tectonic
+from jarvis.maxima_math import MAXIMA_AVAILABLE
 from jarvis.memory import MemoryStore
 from jarvis.prompts import BRIEF_INSTRUCTION, BRIEF_SYSTEM_PROMPT, brief_answer
 from jarvis.search import SearchError, search_status, search_web
@@ -55,8 +58,24 @@ def service_is_available(url: str) -> bool:
     try:
         with urllib.request.urlopen(url, timeout=1.5) as response:
             return 200 <= response.status < 500
-    except (urllib.error.URLError, TimeoutError, ValueError):
+    except (OSError, ValueError):
         return False
+
+
+def save_download(data: bytes, name: str) -> Path:
+    """Guarda bytes en ~/Descargas (o ~/Downloads) sin sobrescribir archivos."""
+    download_dir = Path.home() / "Descargas"
+    if not download_dir.exists():
+        download_dir = Path.home() / "Downloads"
+    download_dir.mkdir(parents=True, exist_ok=True)
+    destination = download_dir / name
+    stem, suffix = destination.stem, destination.suffix
+    counter = 2
+    while destination.exists():
+        destination = download_dir / f"{stem}_{counter}{suffix}"
+        counter += 1
+    destination.write_bytes(data)
+    return destination
 
 
 load_local_env(ROOT)
@@ -66,13 +85,16 @@ SEARXNG_URL = os.getenv("SEARXNG_URL", "http://127.0.0.1:8080").rstrip("/")
 OLLAMA_FAST_MODEL = os.getenv("JARVIS_FAST_MODEL", "qwen3:0.6b")
 OLLAMA_RESEARCH_MODEL = os.getenv("JARVIS_RESEARCH_MODEL", "qwen3.5:4b")
 # Timeout de /api/chat hacia Ollama (segundos). Antes 120; la investigación web lo sobrepasaba.
-OLLAMA_TIMEOUT = float(os.getenv("JARVIS_OLLAMA_TIMEOUT", "240"))
+OLLAMA_TIMEOUT = float(os.getenv("JARVIS_OLLAMA_TIMEOUT", "90"))
 # keep_alive Ollama; menor uso de RAM vs velocidad. "0" descarga tras responder; "5m" por defecto.
 OLLAMA_KEEP_ALIVE = os.getenv("JARVIS_OLLAMA_KEEP_ALIVE", "5m")
 JARVIS_NUM_PREDICT = int(os.getenv("JARVIS_NUM_PREDICT", "1024"))
 JARVIS_NUM_CTX = int(os.getenv("JARVIS_NUM_CTX", "8192"))
 FISH_TTS_MODEL = os.getenv("FISH_TTS_MODEL", "s2.1-pro-free")
 FISH_TTS_VOICE_ID = os.getenv("FISH_TTS_VOICE_ID", "ae74d1059517440aa6e5d2d50598d179")
+# Kokoro-FastAPI local (gratis, sin créditos; voz en español por defecto).
+KOKORO_URL = os.getenv("KOKORO_URL", "http://127.0.0.1:8880").rstrip("/")
+KOKORO_VOICE = os.getenv("KOKORO_VOICE", "em_alex")
 SYSTEM_PROMPT = """Eres Jarvis, un asistente personal general. Responde en español claro y natural y adapta la respuesta a lo que la persona pidió.
 
 El perfil personal es contexto, no un límite: no supongas que toda consulta es sobre estudios o programación. La persona programa y también tiene otros intereses. Si pide ayuda para aprender programación, explica paso a paso y usa ejemplos; si pide otra cosa, responde a esa petición sin forzar una conexión con programación.
@@ -140,6 +162,12 @@ class JarvisHandler(SimpleHTTPRequestHandler):
             self.chat()
         elif self.path == "/api/document":
             self.export_document()
+        elif self.path == "/api/latex":
+            self.export_latex()
+        elif self.path == "/api/pdf":
+            self.export_pdf()
+        elif self.path == "/api/graph":
+            self.export_graph()
         elif self.path == "/api/profile":
             self.save_profile()
         elif self.path == "/api/memory":
@@ -178,6 +206,7 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                                 and isinstance(item.get("content", ""), str)), "")
             calculation = detect_calculation(latest_user) if not document_mode else None
             calculus = solve_calculus(latest_user) if not document_mode else None
+            graph_request = detect_graph_request(latest_user) if not document_mode else None
             document_request = document_mode or (not brief and any(term in latest_user.lower() for term in
                                    (".docx", "word", "informe", "documento", "reporte")))
             model = OLLAMA_RESEARCH_MODEL if research_mode or document_request or brief else OLLAMA_FAST_MODEL
@@ -213,6 +242,17 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 messages.append({"role": item["role"], "content": content})
             if brief and calculation:
                 self.send_json(200, {"answer": calculation.answer, "model": "calculadora", "sources": []})
+                return
+            if graph_request:
+                try:
+                    answer = graph_markdown(graph_request)
+                except ValueError as exc:
+                    self.send_json(400, {"error": str(exc)})
+                    return
+                except RuntimeError as exc:
+                    self.send_json(503, {"error": str(exc)})
+                    return
+                self.send_json(200, {"answer": answer, "model": "matplotlib", "sources": []})
                 return
             if calculus:
                 answer = calculus.result if brief else calculus.to_markdown()
@@ -317,24 +357,112 @@ class JarvisHandler(SimpleHTTPRequestHandler):
             if not name.lower().endswith(".docx"):
                 name = Path(name).stem + ".docx"
             data = build_docx(content)
-            download_dir = Path.home() / "Descargas"
-            if not download_dir.exists():
-                download_dir = Path.home() / "Downloads"
-            download_dir.mkdir(parents=True, exist_ok=True)
-            destination = download_dir / name
-            stem = destination.stem
-            suffix = destination.suffix
-            counter = 2
-            while destination.exists():
-                destination = download_dir / f"{stem}_{counter}{suffix}"
-                counter += 1
-            destination.write_bytes(data)
+            destination = save_download(data, name)
             self.send_json(200, {"filename": destination.name, "location": str(destination)})
         except ValueError as exc:
             self.send_json(400, {"error": str(exc)})
         except OSError as exc:
             print(f"No se pudo guardar el documento Word: {exc}", flush=True)
             self.send_json(500, {"error": "No pude guardar el Word en Descargas. Comprueba los permisos de esa carpeta."})
+
+    def export_latex(self):
+        try:
+            payload = self.read_json(512 * 1024)
+            if not isinstance(payload, dict):
+                raise ValueError("La solicitud del documento LaTeX no tiene un formato válido.")
+            content = payload.get("content", "")
+            if not isinstance(content, str) or not content.strip() or len(content) > 200_000:
+                raise ValueError("La respuesta está vacía o es demasiado larga para exportarla.")
+            requested_name = payload.get("filename", "")
+            if not isinstance(requested_name, str):
+                requested_name = ""
+            name = Path(requested_name).name
+            name = re.sub(r"[^\w.-]+", "_", name, flags=re.UNICODE).strip("._")
+            if not name:
+                name = "documento_jarvis"
+            if not name.lower().endswith(".tex"):
+                name = Path(name).stem + ".tex"
+            data = build_tex(content).encode("utf-8")
+            destination = save_download(data, name)
+            self.send_json(200, {"filename": destination.name, "location": str(destination)})
+        except ValueError as exc:
+            self.send_json(400, {"error": str(exc)})
+        except OSError as exc:
+            print(f"No se pudo guardar el .tex: {exc}", flush=True)
+            self.send_json(500, {"error": "No pude guardar el .tex en Descargas. Comprueba los permisos de esa carpeta."})
+
+    def export_pdf(self):
+        try:
+            payload = self.read_json(512 * 1024)
+            if not isinstance(payload, dict):
+                raise ValueError("La solicitud del PDF no tiene un formato válido.")
+            content = payload.get("content", "")
+            if not isinstance(content, str) or not content.strip() or len(content) > 200_000:
+                raise ValueError("La respuesta está vacía o es demasiado larga para exportarla.")
+            requested_name = payload.get("filename", "")
+            if not isinstance(requested_name, str):
+                requested_name = ""
+            name = Path(requested_name).name
+            name = re.sub(r"[^\w.-]+", "_", name, flags=re.UNICODE).strip("._")
+            if not name:
+                name = "documento_jarvis"
+            if not name.lower().endswith(".pdf"):
+                name = Path(name).stem + ".pdf"
+            image_bytes = None
+            graph = payload.get("graph")
+            if graph is not None:
+                if not isinstance(graph, dict):
+                    raise ValueError("La gráfica del PDF no tiene un formato válido.")
+                expression = graph.get("expression", "")
+                if not isinstance(expression, str):
+                    raise ValueError("La expresión de la gráfica debe ser texto.")
+                variable = graph.get("variable")
+                if variable is not None:
+                    if not isinstance(variable, str) or len(variable.strip()) != 1:
+                        raise ValueError("La variable debe ser una sola letra, por ejemplo x.")
+                    variable = variable.strip()
+                image_bytes = render_plot(expression, variable=variable,
+                                          xmin=graph.get("xmin", -10.0),
+                                          xmax=graph.get("xmax", 10.0),
+                                          engine=graph.get("engine"))
+            data = build_pdf(content, image_bytes=image_bytes)
+            destination = save_download(data, name)
+            self.send_json(200, {"filename": destination.name, "location": str(destination)})
+        except ValueError as exc:
+            self.send_json(400, {"error": str(exc)})
+        except RuntimeError as exc:
+            status = 503 if "no está instalado" in str(exc) else 422
+            self.send_json(status, {"error": str(exc)})
+        except OSError as exc:
+            print(f"No se pudo guardar el PDF: {exc}", flush=True)
+            self.send_json(500, {"error": "No pude guardar el PDF en Descargas. Comprueba los permisos de esa carpeta."})
+
+    def export_graph(self):
+        try:
+            payload = self.read_json(16 * 1024)
+            if not isinstance(payload, dict):
+                raise ValueError("La solicitud de la gráfica no tiene un formato válido.")
+            expression = payload.get("expression", "")
+            if not isinstance(expression, str):
+                raise ValueError("La expresión debe ser texto.")
+            variable = payload.get("variable")
+            if variable is not None:
+                if not isinstance(variable, str) or len(variable.strip()) != 1:
+                    raise ValueError("La variable debe ser una sola letra, por ejemplo x.")
+                variable = variable.strip()
+            engine = payload.get("engine")
+            if engine is not None and not isinstance(engine, str):
+                raise ValueError("El motor de gráfica debe ser texto.")
+            data = render_plot(expression, variable=variable,
+                               xmin=payload.get("xmin", -10.0), xmax=payload.get("xmax", 10.0),
+                               engine=engine)
+        except ValueError as exc:
+            self.send_json(400, {"error": str(exc)})
+            return
+        except RuntimeError as exc:
+            self.send_json(503, {"error": str(exc)})
+            return
+        self.send_audio(data, "image/png")
 
     def save_profile(self):
         try:
@@ -426,6 +554,7 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                                 and isinstance(item.get("content", ""), str)), "")
             calculation = detect_calculation(latest_user)
             calculus = solve_calculus(latest_user)
+            graph_request = detect_graph_request(latest_user)
             model = OLLAMA_RESEARCH_MODEL if brief else OLLAMA_FAST_MODEL
             brief_only = brief
             system_prompt = BRIEF_SYSTEM_PROMPT if brief_only else SYSTEM_PROMPT
@@ -453,6 +582,23 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(json.dumps({"content": calculation.answer}, ensure_ascii=False).encode() + b"\n")
                 self.wfile.write(json.dumps({"done": True, "model": "calculadora"}, ensure_ascii=False).encode() + b"\n")
+                self.wfile.flush()
+                return
+            if graph_request:
+                try:
+                    answer = graph_markdown(graph_request)
+                except ValueError as exc:
+                    self.send_json(400, {"error": str(exc)})
+                    return
+                except RuntimeError as exc:
+                    self.send_json(503, {"error": str(exc)})
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(json.dumps({"content": answer}, ensure_ascii=False).encode() + b"\n")
+                self.wfile.write(json.dumps({"done": True, "model": "matplotlib"}, ensure_ascii=False).encode() + b"\n")
                 self.wfile.flush()
                 return
             if calculus:
@@ -605,6 +751,24 @@ class JarvisHandler(SimpleHTTPRequestHandler):
         with urllib.request.urlopen(request, timeout=90) as response:
             return response.read()
 
+    def kokoro_audio(self, text: str) -> bytes:
+        """Sintetiza con Kokoro-FastAPI local (OpenAI-compatible, sin créditos)."""
+        request = urllib.request.Request(
+            KOKORO_URL + "/v1/audio/speech",
+            data=json.dumps({
+                "model": "kokoro",
+                "input": text.strip(),
+                "voice": KOKORO_VOICE,
+                "response_format": "wav",
+                "speed": 1.0,
+                "stream": False,
+            }).encode(),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(request, timeout=180) as response:
+            return response.read()
+
     def speak(self):
         try:
             payload = self.read_json(64 * 1024)
@@ -616,6 +780,18 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 self.send_json(503, {"error": "La voz está desactivada (JARVIS_TTS=off)."})
                 return
             api_key = os.getenv("FISH_API_KEY")
+            if engine == "kokoro":
+                try:
+                    audio = self.kokoro_audio(text)
+                except urllib.error.HTTPError as exc:
+                    details = exc.read().decode("utf-8", errors="replace")
+                    print(f"Kokoro local respondió HTTP {exc.code}: {details[:200]}", flush=True)
+                    print("Kokoro falló; uso voz local.", flush=True)
+                except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                    print(f"Kokoro local no disponible ({type(exc).__name__}); uso voz local.", flush=True)
+                else:
+                    self.send_audio(audio, "audio/wav")
+                    return
             # Voz JARVIS de Iron Man: Fish Audio primero si hay API key.
             if engine in {"auto", "fish", "jarvis"} and api_key:
                 try:
@@ -636,9 +812,9 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 else:
                     self.send_audio(audio, "audio/mpeg")
                     return
-            if engine in {"auto", "local", "piper", "espeak", "jarvis"}:
+            if engine in {"auto", "local", "piper", "espeak", "jarvis", "kokoro"}:
                 try:
-                    audio = local_wav(text, "auto" if engine in {"local", "jarvis"} else engine)
+                    audio = local_wav(text, "auto" if engine in {"local", "jarvis", "kokoro"} else engine)
                 except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
                     if engine != "auto":
                         self.send_json(503, {"error": f"No pude generar la voz local: {exc}"})
@@ -658,6 +834,8 @@ class JarvisHandler(SimpleHTTPRequestHandler):
         if self.path == "/api/health":
             voice = local_status()
             voice["fish"] = bool(os.getenv("FISH_API_KEY"))
+            voice["kokoro"] = service_is_available(KOKORO_URL + "/health")
+            voice["kokoro_voice"] = KOKORO_VOICE
             self.send_json(200, {
                 "engine": "ollama",
                 "name": "Jarvis MK 3",
@@ -665,11 +843,18 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 "models": {"normal": OLLAMA_FAST_MODEL, "investigacion": OLLAMA_RESEARCH_MODEL},
                 "agent": {"model": os.getenv("JARVIS_AGENT_MODEL", "qwen3.5:4b")},
                 "calculus": {"engine": "sympy", "available": SYMPY_AVAILABLE},
+                "graphing": {
+                    "default": (os.getenv("JARVIS_PLOT_ENGINE") or "matplotlib").strip().lower(),
+                    "matplotlib": GRAPH_AVAILABLE,
+                    "gnuplot": find_gnuplot() is not None,
+                },
+                "latex": {"export": "tex", "pdf": find_tectonic() is not None},
+                "maxima": {"available": MAXIMA_AVAILABLE},
                 "search": search_status(),
                 "services": {
                     "ollama": service_is_available(OLLAMA_URL + "/api/tags"),
                     "searxng": service_is_available(SEARXNG_URL + "/search?q=jarvis&format=json"),
-                    "voice": bool(os.getenv("FISH_API_KEY")) or voice["piper"] or voice["espeak"],
+                    "voice": bool(os.getenv("FISH_API_KEY")) or voice["piper"] or voice["espeak"] or voice["kokoro"],
                 },
                 "tts": voice,
             })

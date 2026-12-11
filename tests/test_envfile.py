@@ -38,6 +38,9 @@ class EnvFileTest(unittest.TestCase):
     def test_search_keys_are_allowed(self):
         self.assertTrue({"JARVIS_SEARCH", "TAVILY_API_KEY", "BRAVE_API_KEY"} <= ALLOWED_KEYS)
 
+    def test_kokoro_keys_are_allowed(self):
+        self.assertTrue({"KOKORO_URL", "KOKORO_VOICE"} <= ALLOWED_KEYS)
+
 
 if __name__ == "__main__":
     unittest.main()

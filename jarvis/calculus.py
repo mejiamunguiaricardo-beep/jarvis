@@ -185,6 +185,11 @@ def _parse_expr(text: str):
     return result
 
 
+def parse_expression(text: str):
+    """Parser seguro reutilizable (mismo criterio que el motor de cálculo)."""
+    return _parse_expr(text)
+
+
 def _split_equation(text: str) -> tuple[str, str] | None:
     matches = list(re.finditer(r"(?<![<>=!])=(?!=)", text))
     if len(matches) != 1:
