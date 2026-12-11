@@ -209,7 +209,7 @@ def _parse_point(text: str, variable: str) -> Any:
     point_text = text.strip().lower()
     point_text = re.sub(r"\b(?:por\s+la\s+)?(?:derecha|izquierda)\b", "", point_text)
     point_text = point_text.replace("infinito", "oo").replace("infinity", "oo")
-    point_text = point_text.strip(" .,;")
+    point_text = point_text.strip(" .,;?!¡¿")
     point = _parse_expr(point_text)
     if point.free_symbols:
         raise ValueError("El punto debe ser un número o una constante.")
@@ -871,7 +871,7 @@ def _clean_tail(tail: str) -> str:
     tail = re.sub(r"^(?:f\s*\(\s*[a-z]\s*\)|y)\s*=\s*", "", tail, flags=re.IGNORECASE)
     tail = re.sub(r"\s+(?:paso\s+a\s+paso|con\s+pasos|simplificad[ao]|por\s+favor)\s*$",
                   "", tail, flags=re.IGNORECASE)
-    return tail.strip().strip(" .,:;")
+    return tail.strip().strip(" .,:;?!¡¿")
 
 
 def _order_from(text: str) -> int:
@@ -1193,7 +1193,7 @@ def _detect_ode(text: str) -> CalculusResult | None:
         point, value = initial.group(1), initial.group(2)
         expression = expression[:initial.start()] + expression[initial.end():]
         expression = re.sub(r"\b(?:con|dado|sujeta\s+a)\s*$", "", expression, flags=re.IGNORECASE)
-    expression = expression.strip().strip(" .,:;")
+    expression = expression.strip().strip(" .,:;?!¡¿")
     if "=" not in expression:
         return None
     try:

@@ -30,6 +30,11 @@ class CalculusDetectionTests(unittest.TestCase):
             with self.subTest(question=question):
                 self.assertAnswer(question, expected)
 
+    def test_questions_with_closing_question_mark(self):
+        self.assertAnswer("¿Cuál es la derivada de x^3?", "3·x^2", "Derivada")
+        self.assertAnswer("¿Cuál es la integral de x^2?", "x^3/3 + C", "Integral")
+        self.assertAnswer("¿Cuánto vale el límite de sin(x)/x cuando x tiende a 0?", "1", "Límite")
+
     def test_implicit_derivative(self):
         self.assertAnswer("derivada implícita de x^2+y^2=25", "-x/y", "Derivada implícita")
         self.assertAnswer("derivada implícita dy/dx de x^2+y^2=25", "-x/y", "Derivada implícita")
