@@ -224,6 +224,10 @@ La CI (`.github/workflows/ci.yml`) ejecuta los tres primeros pasos y las pruebas
 - [`AGENTS.md`](AGENTS.md) — referencia técnica (endpoints, módulos, tests, CI).
 - `LICENSE` — licencia MIT.
 
+## 🙏 Créditos
+
+El núcleo 3D con gestos de este Jarvis está inspirado en [ULTRON Orb UI](https://github.com/SAGAR-TAMANG/ultron-by-sagar-builds), de Sagar Tamang.
+
 ---
 
 Hecho con 🤖 y código abierto. **Proyecto personal** — libre para fork, mejorar y compartir, pero **no commitear secretos** ni credenciales.
