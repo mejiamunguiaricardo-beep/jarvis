@@ -1,8 +1,7 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap');
-
 /* ==========================================================================
    Jarvis MK 3 · interfaz holográfica
    Un solo archivo, sin build. Se sirve tal cual desde web/.
+   Sin fuentes externas: usa Space Grotesk local si existe y cae a las del sistema.
    Conserva todos los ids/clases que usa main.js e index.html.
    ========================================================================== */
 
@@ -12,32 +11,32 @@
   --font-mono: 'DM Mono', ui-monospace, 'Cascadia Code', Menlo, monospace;
   --mono: var(--font-mono);
 
-  --cyan: #55d9f5;
-  --cyan-soft: #8de9f7;
-  --cyan-dim: #2b6574;
-  --mint: #6ee6c1;
+  --cyan: #5fd8f7;
+  --cyan-soft: #9beaff;
+  --cyan-dim: #33788c;
+  --mint: #6fe8c0;
   --mint-dim: #2f6b58;
   --danger: #ff8fa0;
   --danger-dim: #713b49;
 
-  --bg: #070c12;
-  --panel: #0b141d;
-  --panel-2: #0e1b26;
-  --panel-3: #10212d;
+  --bg: #04070c;
+  --panel: #0a131d;
+  --panel-2: #0d1824;
+  --panel-3: #10202e;
 
-  --text: #dceff6;
-  --text-soft: #bcd6df;
-  --muted: #93aab5;
-  --faint: #6f8b97;
+  --text: #e8f5f9;
+  --text-soft: #c6dde6;
+  --muted: #a3bac4;
+  --faint: #7d97a3;
 
-  --line: #1e3b49;
-  --line-soft: #17303d;
-  --line-bright: #2b6574;
+  --line: #22414f;
+  --line-soft: #1a3442;
+  --line-bright: #38687e;
 
-  --radius: 12px;
-  --radius-sm: 8px;
-  --shadow: 0 14px 34px rgba(0, 0, 0, 0.38);
-  --shadow-soft: 0 8px 22px rgba(0, 0, 0, 0.28);
+  --radius: 16px;
+  --radius-sm: 10px;
+  --shadow: 0 22px 48px rgba(0, 0, 0, 0.42), 0 4px 14px rgba(0, 0, 0, 0.3);
+  --shadow-soft: 0 10px 26px rgba(0, 0, 0, 0.3);
 
   font-family: var(--font-sans);
   color: var(--text);
@@ -79,6 +78,15 @@ a { color: var(--cyan); }
   flex-direction: column;
   overflow: hidden;
   background-image: radial-gradient(circle at 50% 42%, #0bdfff06, transparent 55%);
+}
+
+/* En escritorio la app ocupa la ventana: el panel lateral hace scroll interno
+   y la conversación queda siempre visible, también en proyectores 1280x720. */
+@media (min-width: 561px) {
+  .dashboard {
+    height: 100vh;
+    height: 100dvh;
+  }
 }
 
 /* ------------------------------- Topbar ------------------------------- */
@@ -208,11 +216,15 @@ a { color: var(--cyan); }
   display: flex;
   flex-direction: column;
   gap: 11px;
-  overflow: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding-right: 2px;
   scrollbar-width: thin;
   scrollbar-color: #284d5c transparent;
 }
+/* Sin esto, al fijar la altura del dashboard las tarjetas se comprimen
+   en vez de dejar que el panel lateral haga scroll. */
+.sidebar > * { flex: 0 0 auto; }
 
 .section-label {
   margin: 3px 3px 1px;
@@ -345,14 +357,22 @@ a { color: var(--cyan); }
 }
 .toggle-copy strong,
 .profile-panel summary strong,
-.whatsapp-panel summary strong {
+.whatsapp-panel summary strong,
+.analysis-panel summary strong,
+.templates-panel summary strong,
+.memory-panel summary strong,
+.metrics-panel summary strong {
   font-size: 12.5px;
   font-weight: 600;
   color: #d3ecf2;
 }
 .toggle-copy small,
 .profile-panel summary small,
-.whatsapp-panel summary small {
+.whatsapp-panel summary small,
+.analysis-panel summary small,
+.templates-panel summary small,
+.memory-panel summary small,
+.metrics-panel summary small {
   font-size: 10px;
   color: #829ea9;
 }
@@ -409,10 +429,18 @@ a { color: var(--cyan); }
 /* ------------------------ Paneles plegables ------------------------ */
 
 .profile-panel,
-.whatsapp-panel { overflow: hidden; }
+.whatsapp-panel,
+.analysis-panel,
+.templates-panel,
+.memory-panel,
+.metrics-panel { overflow: hidden; }
 
 .profile-panel > summary,
-.whatsapp-panel > summary {
+.whatsapp-panel > summary,
+.analysis-panel > summary,
+.templates-panel > summary,
+.memory-panel > summary,
+.metrics-panel > summary {
   min-height: 57px;
   display: flex;
   align-items: center;
@@ -424,9 +452,17 @@ a { color: var(--cyan); }
   transition: background 0.18s;
 }
 .profile-panel > summary::-webkit-details-marker,
-.whatsapp-panel > summary::-webkit-details-marker { display: none; }
+.whatsapp-panel > summary::-webkit-details-marker,
+.analysis-panel > summary::-webkit-details-marker,
+.templates-panel > summary::-webkit-details-marker,
+.memory-panel > summary::-webkit-details-marker,
+.metrics-panel > summary::-webkit-details-marker { display: none; }
 .profile-panel > summary > span:nth-child(2),
-.whatsapp-panel > summary > span:nth-child(2) {
+.whatsapp-panel > summary > span:nth-child(2),
+.analysis-panel > summary > span:nth-child(2),
+.templates-panel > summary > span:nth-child(2),
+.memory-panel > summary > span:nth-child(2),
+.metrics-panel > summary > span:nth-child(2) {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -434,11 +470,19 @@ a { color: var(--cyan); }
 }
 @media (hover: hover) {
   .profile-panel > summary:hover,
-  .whatsapp-panel > summary:hover { background: #0f2230; }
+  .whatsapp-panel > summary:hover,
+  .analysis-panel > summary:hover,
+  .templates-panel > summary:hover,
+  .memory-panel > summary:hover,
+  .metrics-panel > summary:hover { background: #0f2230; }
 }
 .chevron { color: #7497a5; transition: transform 0.2s; font-size: 14px; }
 .profile-panel[open] .chevron,
-.whatsapp-panel[open] .chevron { transform: rotate(180deg); }
+.whatsapp-panel[open] .chevron,
+.analysis-panel[open] .chevron,
+.templates-panel[open] .chevron,
+.memory-panel[open] .chevron,
+.metrics-panel[open] .chevron { transform: rotate(180deg); }
 
 .profile-panel form,
 .whatsapp-panel form {
@@ -519,6 +563,110 @@ a { color: var(--cyan); }
 }
 .lock-icon { color: #67cfbe; font-size: 14px; margin-right: 5px; }
 
+/* ------------------- Análisis, plantillas y métricas ------------------- */
+
+.company-strip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 13px 12px;
+  padding: 8px 10px;
+  border: 1px solid #1c3845;
+  border-radius: var(--radius-sm);
+  background: rgba(85, 217, 245, 0.06);
+}
+.company-strip span { color: var(--cyan); }
+.company-strip b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: 11.5px; }
+.company-strip small { margin-left: auto; color: #829ea9; font: 9px var(--font-mono); text-transform: uppercase; }
+
+.analysis-body,
+.template-body,
+.metrics-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 12px 13px;
+}
+.analysis-body label,
+.template-body label {
+  margin-top: 3px;
+  color: #9db4bd;
+  font-size: 11px;
+}
+.analysis-body input[type="file"],
+.template-body select {
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 1px solid #203d4b;
+  border-radius: var(--radius-sm);
+  outline: 0;
+  background: #07111a;
+  color: var(--text);
+  font-size: 12px;
+}
+.analysis-body input[type="file"] { padding: 6px; color: #9db4bd; }
+.analysis-body input[type="file"]::file-selector-button {
+  margin-right: 9px;
+  padding: 6px 8px;
+  border: 1px solid #286076;
+  border-radius: 5px;
+  background: #102d3a;
+  color: #a9eaf6;
+  font: inherit;
+  cursor: pointer;
+}
+.template-body select:focus,
+.analysis-body input[type="file"]:focus {
+  border-color: #3eacc5;
+  box-shadow: 0 0 0 3px rgba(67, 197, 229, 0.1);
+}
+.analysis-body small,
+.template-body small,
+.metrics-body small {
+  color: #8aa3ad;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.metric-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 9px;
+  border: 1px solid #1c3845;
+  border-radius: var(--radius-sm);
+  background: #08131c;
+}
+.metric-card strong { color: var(--cyan-soft); font: 18px var(--font-mono); }
+.metric-card span {
+  color: #829ea9;
+  font: 8.5px var(--font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.metrics-actions { display: flex; gap: 6px; }
+.metrics-actions .mini-button { flex: 1; }
+.profile-section {
+  margin: 10px 0 1px;
+  color: #8de9f7;
+  font: 9px var(--font-mono);
+  letter-spacing: 0.18em;
+}
+.analysis-figure { margin: 12px 0 0; }
+.analysis-figure img {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
 /* ================================ Escenario ================================ */
 
 .stage {
@@ -529,6 +677,8 @@ a { color: var(--cyan); }
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  /* Deja aire arriba/abajo para que botones y pie no se encimen en 720p. */
+  padding: 34px 10px 42px;
   overflow: hidden;
   border: 1px solid #1a3440;
   border-radius: 14px;
@@ -1279,6 +1429,13 @@ a { color: var(--cyan); }
   cursor: not-allowed;
   box-shadow: none;
 }
+.composer button.stop {
+  border-color: #ff9fae;
+  background: linear-gradient(145deg, #ffb3bf, #b4475c);
+  color: #22060c;
+  font-size: 13px;
+  box-shadow: 0 0 18px rgba(255, 143, 160, 0.3);
+}
 
 .composer-hint {
   height: 31px;
@@ -1614,4 +1771,364 @@ body[data-status="thinking"] .state-badge span::after {
 @media (max-width: 700px) {
   .mode-chips { gap: 6px; }
   .mode-chip { font-size: 7.8px; padding: 5px 8px; }
+}
+
+/* ========================= Rediseño visual fino (capa final) =========================
+   Solo presentación: no cambia ids, clases ni el comportamiento de main.js.
+   Los media queries de esta sección van protegidos para no pisar los
+   breakpoints de arriba (móvil/tablet conservan sus tamaños). */
+
+body {
+  background:
+    radial-gradient(1100px 620px at 18% -10%, rgba(47, 150, 190, 0.16), transparent 60%),
+    radial-gradient(900px 540px at 88% -6%, rgba(110, 230, 193, 0.08), transparent 60%),
+    radial-gradient(ellipse at 50% 42%, #0a1620 0, #060b11 52%, #03060a 100%),
+    var(--bg);
+}
+.dashboard {
+  background-image:
+    radial-gradient(900px 420px at 20% 10%, rgba(45, 180, 220, 0.1), transparent 60%),
+    radial-gradient(700px 380px at 80% 15%, rgba(110, 230, 193, 0.06), transparent 60%),
+    linear-gradient(rgba(126, 220, 248, 0.032) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(126, 220, 248, 0.032) 1px, transparent 1px);
+  background-size: auto, auto, 44px 44px, 44px 44px;
+}
+
+/* Barra superior */
+.topbar {
+  background: rgba(6, 12, 18, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom-color: rgba(110, 200, 225, 0.14);
+}
+.brand-mark {
+  border-radius: 13px;
+  border-color: rgba(130, 225, 250, 0.55);
+  background: linear-gradient(145deg, #1a4a63, #0a1f2e);
+  box-shadow: inset 0 1px 0 rgba(210, 250, 255, 0.25), inset 0 0 16px rgba(70, 217, 255, 0.18), 0 0 22px rgba(50, 185, 227, 0.18);
+}
+.brand-copy strong { letter-spacing: 0.26em; }
+.mk-badge { border-radius: 999px; padding: 3px 8px; }
+.clock-box {
+  border-radius: 12px;
+  background: rgba(11, 25, 35, 0.78);
+  border-color: rgba(110, 200, 225, 0.16);
+}
+
+/* Tarjetas y herramientas */
+.side-card,
+.tool-card {
+  border-color: rgba(112, 204, 230, 0.15);
+  background: linear-gradient(160deg, rgba(18, 36, 50, 0.94), rgba(8, 16, 24, 0.97));
+  box-shadow: inset 0 1px 0 rgba(190, 240, 255, 0.06), 0 12px 28px rgba(0, 0, 0, 0.3);
+}
+.side-card[open] { border-color: rgba(95, 200, 230, 0.32); }
+.side-card-heading {
+  background: linear-gradient(180deg, #132b3d, #0d1e2a);
+  border-bottom-color: rgba(112, 204, 230, 0.12);
+}
+.panel-icon,
+.tool-icon {
+  border-radius: 10px;
+  border-color: rgba(126, 222, 248, 0.26);
+  background: linear-gradient(145deg, #17405a, #0b2233);
+  box-shadow: inset 0 1px 0 rgba(200, 245, 255, 0.14), 0 4px 10px rgba(0, 0, 0, 0.28);
+}
+.research-toggle:has(input:checked),
+.agent-toggle:has(input:checked),
+.document-toggle:has(input:checked) {
+  border-color: rgba(95, 216, 247, 0.55);
+  box-shadow: inset 0 0 18px rgba(57, 186, 213, 0.1), 0 0 16px rgba(57, 186, 213, 0.12);
+}
+.toggle-track { background: #0b1a24; border-color: #33505f; }
+.research-toggle input:checked ~ .toggle-track {
+  background: linear-gradient(90deg, #155e75, #1d84a5);
+  border-color: #4cc6e2;
+}
+.mini-button {
+  border-radius: 10px;
+  border-color: rgba(110, 205, 235, 0.3);
+  background: linear-gradient(180deg, #164056, #0e2a3a);
+  font-weight: 600;
+}
+@media (hover: hover) {
+  .mini-button:hover { border-color: rgba(140, 225, 250, 0.55); }
+}
+
+.profile-panel form input,
+.profile-panel form textarea,
+.whatsapp-panel form input,
+.whatsapp-panel form textarea,
+.analysis-body input[type="file"],
+.template-body select {
+  background: #060f17;
+  border-color: #22404f;
+  border-radius: 10px;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.metric-card {
+  border-radius: 10px;
+  border-color: rgba(112, 204, 230, 0.14);
+  background: linear-gradient(160deg, #0c1c28, #07111a);
+}
+.metric-card strong { color: #a5ecff; text-shadow: 0 0 14px rgba(95, 216, 247, 0.35); }
+
+/* Escenario central */
+.stage {
+  border-radius: 18px;
+  border-color: rgba(112, 204, 230, 0.16);
+  box-shadow: inset 0 1px 0 rgba(190, 240, 255, 0.05), inset 0 0 60px rgba(20, 90, 120, 0.12), 0 20px 44px rgba(0, 0, 0, 0.34);
+}
+.stage::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 12%;
+  right: 12%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(130, 230, 250, 0.45), transparent);
+  pointer-events: none;
+}
+.state-badge {
+  border-radius: 999px;
+  padding: 9px 16px;
+  background: rgba(10, 25, 35, 0.88);
+  border-color: rgba(110, 215, 245, 0.3);
+}
+.control-button {
+  border-radius: 18px;
+  background: linear-gradient(160deg, #102838, #081420);
+}
+.control-button.mic-control { background: linear-gradient(160deg, #13405a, #0a2436); }
+
+/* Conversación */
+.transcript {
+  border-radius: 18px;
+  border-color: rgba(112, 204, 230, 0.16);
+}
+.transcript-title {
+  background: linear-gradient(180deg, rgba(20, 44, 60, 0.96), rgba(11, 24, 34, 0.94));
+  border-bottom-color: rgba(112, 204, 230, 0.12);
+}
+.conversation-symbol {
+  border-radius: 11px;
+  border-color: rgba(126, 222, 248, 0.3);
+  background: linear-gradient(145deg, #17405a, #0b2233);
+  box-shadow: inset 0 1px 0 rgba(200, 245, 255, 0.14);
+}
+.conversation-body li { font-size: 14px; }
+.conversation-body li > b {
+  border-radius: 9px;
+  border-color: rgba(126, 222, 248, 0.28);
+  background: linear-gradient(150deg, #123043, #0a1e2a);
+  box-shadow: inset 0 1px 0 rgba(190, 240, 255, 0.08);
+}
+.conversation-body li.user > b {
+  border-color: rgba(130, 240, 190, 0.3);
+  background: linear-gradient(150deg, #123528, #0a211a);
+}
+.conversation-body li.assistant .message-copy {
+  border-color: rgba(112, 204, 230, 0.15);
+  border-radius: 6px 14px 14px 14px;
+  background: linear-gradient(145deg, #132a3a, #0a1721);
+  box-shadow: inset 0 1px 0 rgba(190, 240, 255, 0.05), 0 8px 20px rgba(0, 0, 0, 0.18);
+}
+.conversation-body li.user .message-copy {
+  border-color: rgba(120, 230, 180, 0.18);
+  border-radius: 14px 6px 14px 14px;
+  background: linear-gradient(145deg, #122b23, #0a1c17);
+}
+.download-docx,
+.copy-message {
+  border-radius: 999px;
+  border-color: rgba(110, 205, 235, 0.28);
+  background: rgba(13, 34, 46, 0.85);
+}
+@media (hover: hover) {
+  .download-docx:hover,
+  .copy-message:hover { border-color: rgba(140, 225, 250, 0.55); }
+}
+.analysis-figure img {
+  border-radius: 12px;
+  border-color: rgba(112, 204, 230, 0.22);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3);
+}
+.empty-orb {
+  border-radius: 16px;
+  border-color: rgba(126, 222, 248, 0.32);
+  background: linear-gradient(150deg, #17405a, #0b2233);
+}
+.quick-prompt {
+  border-color: rgba(110, 205, 235, 0.22);
+  background: rgba(10, 26, 36, 0.85);
+}
+@media (hover: hover) {
+  .quick-prompt:hover { box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3), 0 0 16px rgba(85, 217, 245, 0.12); }
+}
+
+/* Composer */
+.composer {
+  border-radius: 14px;
+  border-color: rgba(110, 210, 240, 0.22);
+  background: linear-gradient(180deg, rgba(13, 30, 42, 0.96), rgba(6, 13, 20, 0.98));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: inset 0 1px 0 rgba(190, 240, 255, 0.05), 0 10px 24px rgba(0, 0, 0, 0.28);
+}
+.composer:focus-within {
+  border-color: rgba(120, 225, 250, 0.6);
+  box-shadow: 0 0 0 3px rgba(67, 197, 229, 0.12), 0 10px 24px rgba(0, 0, 0, 0.28);
+}
+.composer button { border-radius: 11px; }
+
+/* Barras de desplazamiento finas */
+.sidebar::-webkit-scrollbar,
+.conversation-body::-webkit-scrollbar,
+.memory-list::-webkit-scrollbar { width: 8px; height: 8px; }
+.sidebar::-webkit-scrollbar-thumb,
+.conversation-body::-webkit-scrollbar-thumb,
+.memory-list::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #2b5a6e, #1c3d4e);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 99px;
+}
+.sidebar::-webkit-scrollbar-track,
+.conversation-body::-webkit-scrollbar-track,
+.memory-list::-webkit-scrollbar-track { background: transparent; }
+
+/* Escritorio: la conversación llena su columna sin tope fijo de altura. */
+@media (min-width: 781px) {
+  .transcript { height: auto; max-height: none; }
+}
+
+/* Pantallas cortas (proyector 720p y laptops bajas): el escenario respira. */
+@media (min-width: 561px) and (max-height: 780px) {
+  .stage { min-height: 0; }
+  .core { width: min(56%, 340px); }
+  .stage-brand h1 { font-size: clamp(22px, 2.2vw, 28px); }
+  .state-badge { margin-top: 12px; }
+  .mode-chips { margin-top: 10px; }
+  .controls { margin-top: 18px; }
+}
+
+/* --------------------------- JARVIS · Gestos --------------------------- */
+.gesture-control[aria-expanded="true"] {
+  border-color: #38bdf8;
+  color: #bae6fd;
+  background: linear-gradient(160deg, #082f49, #020617);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3), 0 0 18px rgba(56, 189, 248, 0.22);
+}
+.jarvis-panel {
+  position: fixed;
+  top: 74px;
+  right: 16px;
+  z-index: 60;
+  width: min(360px, calc(100vw - 24px));
+  max-height: calc(100dvh - 92px);
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  border-radius: 16px;
+  background: linear-gradient(160deg, rgba(8, 47, 73, 0.97), rgba(2, 6, 23, 0.97));
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55), 0 0 24px rgba(56, 189, 248, 0.14);
+  backdrop-filter: blur(10px);
+  color: var(--text);
+}
+.jarvis-head {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.jarvis-head strong {
+  color: #7dd3fc;
+  font: 700 11px var(--font-mono);
+  letter-spacing: 0.16em;
+}
+.jarvis-head span {
+  color: #b6d7ea;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.jarvis-head button {
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  border-radius: 9px;
+  background: rgba(56, 189, 248, 0.08);
+  color: #bae6fd;
+  font-size: 19px;
+  line-height: 1;
+  cursor: pointer;
+}
+.jarvis-body {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+.jarvis-center-orb {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: 50%;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  box-shadow: inset 0 0 60px rgba(56, 189, 248, 0.18), 0 0 42px rgba(56, 189, 248, 0.14);
+}
+.jarvis-center-orb:active { cursor: grabbing; }
+.jarvis-center-orb canvas { display: block; width: 100%; height: 100%; }
+.core-coordinates { pointer-events: none; }
+.core.jarvis-center-active #core-canvas { display: none; }
+.core.jarvis-center-active .core-center { display: none; }
+.core.jarvis-center-active .core-vignette {
+  background:
+    repeating-linear-gradient(180deg, transparent 0 3px, rgba(56, 189, 248, 0.025) 3px 4px),
+    radial-gradient(circle, rgba(56, 189, 248, 0.12) 0 27%, transparent 67%);
+  box-shadow: 0 0 85px rgba(56, 189, 248, 0.1);
+}
+.core.jarvis-center-active::before {
+  animation: eyeSpin 48s linear infinite;
+  background:
+    radial-gradient(circle at 50% 50%, transparent 0 38%, rgba(56, 189, 248, 0.08) 39%, transparent 42%),
+    repeating-conic-gradient(from 0deg, rgba(56, 189, 248, 0.12) 0deg 1.5deg, transparent 1.5deg 11.25deg);
+}
+.core.jarvis-center-active::after {
+  border-color: rgba(56, 189, 248, 0.38);
+  border-style: dashed;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.08), inset 0 0 30px rgba(56, 189, 248, 0.1);
+}
+.core.jarvis-center-active .core-coordinates { display: none; }
+.jarvis-camera {
+  /* La cámara trabaja en segundo plano, sin vista previa visible. */
+  position: absolute;
+  left: -10000px;
+  top: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.jarvis-camera video,
+.jarvis-camera canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.jarvis-camera video { transform: scaleX(-1); }
+.jarvis-help {
+  margin: 10px 2px 0;
+  color: #9db8c8;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+.jarvis-help b { color: #7dd3fc; }
+@media (max-width: 700px) {
+  .jarvis-panel { top: auto; bottom: 10px; right: 10px; left: 10px; width: auto; }
+  .jarvis-body { grid-template-columns: 1fr; }
 }

@@ -5,5 +5,7 @@ faster-whisper
 sympy>=1.12
 # Gráficas PNG de funciones (matplotlib local, sin shell).
 matplotlib>=3.8
+# Lectura de Excel para el análisis de datos (opcional: sin openpyxl se usa CSV).
+openpyxl>=3.1
 # PyAV 19 changed av.open; pin for compatibility with released Faster-Whisper.
 av<19

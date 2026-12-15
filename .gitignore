@@ -17,6 +17,8 @@ searxng/.env
 !searxng/.env.example
 .jarvis-memory.json
 .jarvis-memory.tmp
+.jarvis-metrics.json
+.jarvis-metrics.tmp
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/

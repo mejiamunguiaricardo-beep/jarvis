@@ -41,6 +41,24 @@ class EnvFileTest(unittest.TestCase):
     def test_kokoro_keys_are_allowed(self):
         self.assertTrue({"KOKORO_URL", "KOKORO_VOICE"} <= ALLOWED_KEYS)
 
+    def test_creator_key_is_allowed(self):
+        self.assertIn("JARVIS_CREATOR", ALLOWED_KEYS)
+
+    def test_whisper_preload_key_is_allowed(self):
+        self.assertIn("JARVIS_WHISPER_PRELOAD", ALLOWED_KEYS)
+
+    def test_filtered_load_only_sets_requested_keys(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, ".env").write_text(
+                "JARVIS_CREATOR=Ada Lovelace\nJARVIS_NUM_CTX=1234\n",
+                encoding="utf-8")
+            with mock.patch.dict(os.environ, {}, clear=False):
+                for key in ("JARVIS_CREATOR", "JARVIS_NUM_CTX"):
+                    os.environ.pop(key, None)
+                load_local_env(Path(tmp), keys={"JARVIS_CREATOR"})
+                self.assertEqual(os.environ.get("JARVIS_CREATOR"), "Ada Lovelace")
+                self.assertNotIn("JARVIS_NUM_CTX", os.environ)
+
 
 if __name__ == "__main__":
     unittest.main()

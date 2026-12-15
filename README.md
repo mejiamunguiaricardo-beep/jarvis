@@ -6,13 +6,13 @@
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![Ollama](https://img.shields.io/badge/Ollama-Local%20LLM-green.svg)](https://ollama.com)
 [![Web UI](https://img.shields.io/badge/Web%20UI-%20http%3A%2F%2F127.0.0.1%3A8014-orange.svg)](http://127.0.0.1:8014)
-[![Tests](https://img.shields.io/badge/tests-92%20OK-brightgreen.svg)](https://github.com/mejiamunguiaricardo-beep/jarvis)
-[![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-ff69b4.svg)](https://docs.astral.tech/ruff/)
+[![Tests](https://img.shields.io/badge/tests-121%20OK-brightgreen.svg)](https://github.com/mejiamunguiaricardo-beep/jarvis)
+[![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-ff69b4.svg)](https://docs.astral.sh/ruff/)
 [![Security: No secrets](https://img.shields.io/badge/no%20secrets-%20local--first-brightgreen.svg)](https://github.com/mejiamunguiaricardo-beep/jarvis)
 
 </center>
 
-**Asistente personal *local-first* en Python** con push-to-talk, chat web, **agente con herramientas**, **cálculo exacto**, **memoria local** y respuesta hablada. Todo corre en tu máquina: el audio, el reconocimiento de voz (STT) y los modelos de LLM (Ollama en localhost). La búsqueda web usa SearXNG local con respaldo cloud opcional (Tavily/Brake).
+**Asistente administrativo y personal *local-first* en Python** con push-to-talk, chat web, **análisis de datos CSV/Excel**, **plantillas administrativas**, **agente con herramientas**, **cálculo exacto**, **memoria local** y respuesta hablada. Todo corre en tu máquina: el audio, el reconocimiento de voz (STT) y los modelos de LLM (Ollama en localhost). La búsqueda web usa SearXNG local con respaldo cloud opcional (Tavily/Brave).
 
 > **Repositorio:** `https://github.com/mejiamunguiaricardo-beep/jarvis` (rama `main`) · **Licencia:** MIT (`LICENSE`).
 
@@ -24,6 +24,10 @@
 | **📋 Respuesta directa** | Una sola línea con el dato exacto, sin contexto ni explicaciones. |
 | **🔍 Investigación web** | Consulta SearXNG local (con respaldo automático a Tavily/Brave si configuras una clave) y responde citando fuentes numeradas `[1]`, `[2]`. |
 | **📄 Crear documento** | Investiga y genera un informe Word (`.docx`) en `~/Descargas`. |
+| **📊 Análisis de datos** | Sube un CSV/TSV o Excel (`.xlsx/.xlsm`): Jarvis resume filas, columnas, datos faltantes, totales, promedios y márgenes (precio − costo, multiplicado por unidades), y genera una gráfica PNG. El informe se guarda como Word o PDF; el PDF incluye la gráfica. |
+| **📋 Plantillas administrativas** | Cotización, minuta de reunión, informe ejecutivo, comparativa de proveedores, análisis FODA, correo profesional y resumen de contrato. Cada plantilla trae la estructura y los campos entre corchetes para completar. |
+| **🏢 Modo empresa** | Empresa, sector, puesto y moneda en el perfil; los documentos Word/PDF llevan el nombre de la empresa en la portada y el encabezado. |
+| **📈 Métricas locales** | Contadores de consultas, documentos, análisis, plantillas, agente y voces, con una estimación conservadora del tiempo ahorrado. Se guardan en `.jarvis-metrics.json` (0600), sin el contenido de las consultas. |
 | **📐 Documento LaTeX/PDF** | Exporta cualquier respuesta como `.tex` compilable o como **PDF directo** compilado localmente con Tectonic (botones «Guardar .tex» / «Guardar PDF»); las fórmulas `$…$` se preservan y el PDF puede incluir una gráfica generada al momento. |
 | **📈 Gráficas** | Pide «grafica x^2 de -5 a 5»: genera un PNG local (matplotlib, o gnuplot con `JARVIS_PLOT_ENGINE=gnuplot`; parser seguro, sin shell) en `~/Descargas`; también `POST /api/graph` y tool `graph` del agente. |
 | **🧮 Maxima (opcional)** | Backend CAS alterno vía tool `maxima` del agente (derivadas, integrales, límites, ecuaciones, Taylor…), con resultado y código TeX. |
@@ -31,12 +35,27 @@
 | **🧠 Memoria local** | Recuerdos en `.jarvis-memory.json` (0600) recuperados por similitud semántica (embeddings de Ollama o respaldo local sin dependencias). |
 | **🤖 Jarvis Agente** | Agente local-first con herramientas seguras (`list_files`, `read_file`, `search_text`, `web_search`, `calculate`, `calculus`, `graph`, `maxima`, `search_memory`, `write_memory`). Sin shell, sin borrar, sin escritura en proyecto y sin leer secretos. |
 | **🎤 Voz** | En la CLI usa Piper/espeak-ng local; en la web usa Fish Audio si hay `FISH_API_KEY` y cae automáticamente a voz local si no está disponible. |
-| **👤 Perfil personal** | Guardado en `.jarvis-profile.json` (0600) que se inyecta en el contexto del modelo. |
+| **👤 Perfil personal y de empresa** | Guardado en `.jarvis-profile.json` (0600) que se inyecta en el contexto del modelo. Incluye nombre, estudios, objetivos y, opcionalmente, empresa, sector, puesto y moneda. |
+
+## ⚡ Rendimiento
+
+- **Streaming incremental**: durante la respuesta solo se vuelve a dibujar el mensaje en curso, no toda la conversación; la lista completa se reconstruye al inicio y al final.
+- **Modelos precargados**: al abrir la página se calienta el modelo rápido; al activar investigación, documento, agente o respuesta directa se calienta el modelo de investigación. Un latido cada 3 minutos mantiene caliente el modo activo mientras la pestaña está visible.
+- **Micrófono listo**: Whisper se precarga en segundo plano al arrancar el servidor, así la primera vez que hablas no paga la carga del modelo. La primera descarga del modelo `base` (~145 MB) ocurre una sola vez y queda en la caché local; puedes desactivarla con `JARVIS_WHISPER_PRELOAD=off`.
+- **Salud en paralelo**: `/api/health` consulta Ollama, SearXNG y Kokoro a la vez y cachea cada resultado 3 segundos; la interfaz carga sin esperar a los servicios que estén apagados.
+- **Animación eficiente**: el núcleo se dibuja a 30 fps y se pausa cuando la pestaña queda oculta o el sistema pide movimiento reducido.
+- **Sin fuentes externas**: la interfaz usa Space Grotesk si está instalada y las fuentes del sistema como respaldo; no hay peticiones a Google Fonts.
+- **Control de la respuesta**: mientras Jarvis piensa, el botón de enviar se convierte en **detener**; conserva lo que ya se escribió y no bloquea la siguiente pregunta.
+- **Lectura sin saltos**: si subes a leer mientras responde, el chat ya no te arrastra al final.
+- **Lista para proyector**: en 1280×720 la conversación queda fija y el panel lateral se desplaza por dentro, sin sacar la interfaz de la pantalla.
+- **Diseño refinado**: paneles con efecto cristal y degradados suaves, jerarquía tipográfica clara y burbujas de chat bien diferenciadas; se adapta a escritorio, proyector y móvil sin cambiar la funcionalidad.
+- **Voz con respaldo**: si Fish Audio falla (red, saldo o cuota), la respuesta se reproduce con la voz local en vez de quedarse muda.
 
 ## 🔒 Ventajas frente a IA en la nube
 
-- **Sin internet obligatorio**: el chat (Ollama en localhost), el reconocimiento de voz, el cálculo exacto y la memoria/perfil en disco funcionan en tu máquina, **sin suscripción ni costo por mensaje**.
+- **Sin internet obligatorio**: el chat (Ollama en localhost), el reconocimiento de voz, el cálculo exacto y la memoria/perfil en disco funcionan en tu máquina, **sin suscripción ni costo por mensaje**. La interfaz ya no descarga fuentes externas: usa las del sistema.
 - **Privacidad**: conversación, perfil y memoria no salen del equipo; sin telemetría de terceros en modo local.
+- **Respuestas ágiles**: el texto aparece en streaming y solo se redibuja el mensaje en curso; la animación se pausa con la pestaña oculta y los modelos se precargan al abrir o activar su modo.
 - **Exactitud verificable**: la calculadora y SymPy resuelven *antes* de llamar al modelo — ningún resultado matemático depende de que el LLM lo adivine.
 - **Matices honestos**: la voz Fish Audio (si la activas) sí usa internet y créditos — con Piper/Kokoro/espeak es local; la investigación consulta motores externos vía SearXNG local (Tavily/Brave son respaldo cloud opcional); la primera descarga de modelos requiere internet una sola vez (el PDF con Tectonic también descarga paquetes LaTeX la primera vez y luego usa su caché local).
 
@@ -62,9 +81,12 @@ En la web: escribe o habla (botón **VOZ**), usa las sugerencias rápidas y los 
 
 Además, la interfaz incluye:
 
-- **Mi perfil**: nombre, estudios, semestre, lenguajes, objetivos y preferencias de explicación; se guarda en `.jarvis-profile.json` y se inyecta en el system prompt. Botón **Probar voz JARVIS** y **Borrar todo**.
+- **Mi perfil**: nombre, estudios, semestre, lenguajes, objetivos y preferencias de explicación; se guarda en `.jarvis-profile.json` y se inyecta en el system prompt. Incluye **empresa, sector, puesto y moneda** para el modo empresa. Botón **Probar voz JARVIS** y **Borrar todo**.
+- **Análisis de datos**: sube un CSV/TSV o Excel desde el panel «Analizar archivo». El cálculo es local, muestra el resumen en el chat y añade una gráfica cuando hay columnas numéricas.
+- **Plantillas administrativas**: elige una plantilla y Jarvis la coloca en el compositor con los campos entre corchetes para que completes los datos.
+- **Métricas de uso**: consultas, documentos, análisis, plantillas, agente y voces, con el tiempo estimado ahorrado; incluye botón para refrescar y reiniciar los contadores.
 - **WhatsApp**: prepara un mensaje con teléfono y texto y abre `wa.me` para que lo revises y envíes tú.
-- **Respuestas en Markdown** con botones para copiar el texto o guardarlo como Word.
+- **Respuestas en Markdown** con botones para copiar el texto, guardarlo como Word, exportar `.tex` o PDF. La conversación se conserva al recargar la pestaña (solo en este navegador).
 - **Botón Limpiar**: borra solo la conversación de la pestaña actual.
 
 ## ⚡ Motor local exacto (sin modelo)
@@ -98,6 +120,7 @@ Todo se configura por variables de entorno (archivo `.env` en la raíz, copia de
 |---|---|---|
 | `JARVIS_FAST_MODEL` | `qwen3:0.6b` | Modelo para modo normal y streaming |
 | `JARVIS_RESEARCH_MODEL` | `qwen3.5:4b` | Modelo para investigación, documento y modo directo |
+| `JARVIS_CREATOR` | vacío | Nombre del creador; Jarvis lo reconoce si le preguntan |
 | `OLLAMA_MODEL` | `llama3.2:3b` | Modelo de la CLI por voz (`run_jarvis.py`) |
 | `OLLAMA_URL` | `http://127.0.0.1:11434` | Servidor Ollama (la CLI usa `http://localhost:11434`) |
 | `SEARXNG_URL` | `http://127.0.0.1:8080` | SearXNG para investigación y `web_search` |
@@ -116,6 +139,7 @@ Todo se configura por variables de entorno (archivo `.env` en la raíz, copia de
 | `JARVIS_MEMORY_RECALL` | `3` | Recuerdos recuperados automáticamente por consulta |
 | `JARVIS_WHISPER_MODEL` | `base` | Modelo Faster-Whisper (`tiny`, `base`, `small`, …) |
 | `JARVIS_WHISPER_DEVICE` / `JARVIS_WHISPER_COMPUTE` | `cpu` / `int8` | Dispositivo y cómputo de Whisper |
+| `JARVIS_WHISPER_PRELOAD` | `on` | `on`/`off`: precarga Whisper al arrancar la web para que el micrófono responda a la primera |
 | `JARVIS_LANGUAGE` | `es` | Idioma de STT y respuestas |
 | `JARVIS_MAX_RECORD_SECONDS` | `20` | Límite de cada captura de la CLI |
 | `JARVIS_SAMPLE_RATE` / `JARVIS_AUDIO_DEVICE` | `16000` / predeterminado | Muestreo y dispositivo de entrada |
@@ -138,6 +162,9 @@ jarvis/
   calc.py        Calculadora aritmética exacta (AST seguro, sin eval)
   calculus.py    Cálculo diferencial con SymPy (derivadas, límites, EDO…)
   config.py      Configuración de la CLI por variables de entorno
+  business.py    Plantillas administrativas y marca de empresa para documentos
+  data_analysis.py Análisis local de CSV/TSV/Excel: perfiles, márgenes y gráfica
+  metrics.py     Contadores locales y estimación de tiempo ahorrado
   docx_export.py Genera .docx desde Markdown con solo stdlib (zipfile)
   envfile.py     Carga segura del .env (lista blanca de claves permitidas)
   graphing.py    Gráficas PNG de funciones con matplotlib (parser seguro)
@@ -154,8 +181,9 @@ run_web.py       Servidor web local (puerto 8014) y todas las APIs
 run_jarvis.py    Entrada de la CLI por voz
 run_agent.py     Entrada del agente (CLI)
 web/             Interfaz: index.html + main.js + src/style.css (sin build)
+ejemplos/        Datos ficticios para demostrar el análisis (ventas_demo.csv)
 searxng/         Compose de SearXNG para búsqueda local
-tests/           Pruebas unittest (agente, calc, calculus, docx, latex, gráficas, env, memoria, prompts, búsqueda)
+tests/           Pruebas unittest (agente, análisis, cálculo, documentos, empresa, métricas, memoria, prompts, búsqueda)
 TAREAS.md        Lista de tareas para probar el agente y los modos
 INSTALL.md       Guía de instalación completa
 AGENTS.md        Guía técnica para agentes de programación
@@ -178,7 +206,7 @@ La CI (`.github/workflows/ci.yml`) ejecuta los tres primeros pasos y las pruebas
 
 - **Local-first**: audio, transcripción, LLM y memoria están en tu máquina. Solo salen de ella las llamadas explícitas: Fish Audio (voz web), la búsqueda en línea (SearXNG consulta motores externos; Tavily/Brave solo si agregas su clave) y las APIs nubes si configuras claves en `.env` (no hay ninguna por defecto).
 - **Sin secretos en el frontend**: las claves (`FISH_API_KEY`, `TAVILY_API_KEY`, `BRAVE_API_KEY`) viven solo en `.env`, se leen con lista blanca y nunca se imprimen ni se envían al navegador.
-- **Archivos privados**: `.jarvis-profile.json`, `.jarvis-memory.json` y logs se ignoran en git y se escriben con permisos `0600`.
+- **Archivos privados**: `.jarvis-profile.json`, `.jarvis-memory.json`, `.jarvis-metrics.json` y logs se ignoran en git y se escriben con permisos `0600`. Las métricas solo guardan contadores, nunca el contenido de las consultas.
 - **Respuestas seguras**: cabeceras CSP y `no-referrer`, validación de payloads, límites de tamaño y sanitización de nombres de archivo.
 - **Agente sin shell**: no puede borrar, escribir el proyecto ni leer `.env`, `.git`, `.venv`, llaves o tokens.
 

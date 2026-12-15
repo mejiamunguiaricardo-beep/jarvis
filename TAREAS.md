@@ -102,6 +102,24 @@ También puedes pegar la petición en el chat normal: si necesita archivos, píd
 **Qué prueba:** `jarvis/calculus.py`, parser SymPy seguro, early return `model:"sympy"`, límites de tamaño/orden, gradiente, EDO, inflexión, asíntotas, análisis y tool `calculus`.
 **Esperado:** resultado exacto en menos de 1 segundo; pasos claros en modo normal; nada de resultados inventados.
 
+## Nivel 7 · Administración de empresas (exposición)
+
+La historia para la audiencia: **una cafetería quiere saber qué productos le dejan margen, estandarizar sus documentos y medir cuánto tiempo ahorra.** Todo ocurre en la laptop, sin subir archivos a internet.
+
+47. **Modo empresa**: abre **Mi perfil**, escribe empresa «Cafetería del Parque», sector «Alimentos y bebidas», puesto «Administración» y moneda «MXN». Guarda y muestra la franja de empresa.
+48. **Análisis de datos**: en «Analizar archivo», sube [`ejemplos/ventas_demo.csv`](ejemplos/ventas_demo.csv). Debe reportar 10 filas, margen total, porcentaje, unidades consideradas y una gráfica por categoría.
+49. **Lectura administrativa**: pregunta “¿Qué categoría aporta más margen y qué debería revisar el dueño?”. Debe usar el análisis como contexto y distinguir datos de recomendaciones.
+50. **Documento con marca**: con **Crear documento**, pide: “Redacta un informe ejecutivo de una página con los hallazgos de ventas, riesgos y tres acciones para la cafetería. No inventes cifras.” Guarda Word y PDF: ambos deben llevar la empresa en portada/encabezado y el PDF incluir la gráfica si se exporta desde el mensaje del análisis.
+51. **Plantilla de cotización**: elige «Cotización», completa cliente, tres servicios y vigencia. Debe pedir o marcar los datos faltantes; no inventar RFC ni condiciones fiscales.
+52. **Plantilla de minuta**: elige «Minuta de reunión», pega notas breves y verifica acuerdos, responsables y fechas.
+53. **Métricas**: abre «Métricas de uso», refresca y muestra los contadores y el tiempo estimado ahorrado. Reinicia al final si quieres dejar la demo limpia.
+54. **Cierre de valor**: explica el flujo *archivo → análisis → decisión → documento → seguimiento* y que el costo marginal por consulta es cero porque corre en local.
+55. **Control en vivo**: si una respuesta se alarga, pulsa el botón **■** para detenerla; conserva el texto parcial y Jarvis queda listo para la siguiente pregunta. En un proyector de 1280×720 la conversación permanece fija y el panel lateral se desplaza por dentro.
+56. **Micrófono listo**: pulsa **Hablar** y di una frase corta; debe transcribirse a la primera sin esperar la carga del modelo (Whisper se precargó al arrancar el servidor).
+
+**Qué prueba:** `data_analysis.py`, `business.py`, `metrics.py`, marca en `docx_export.py`/`latex_export.py`, paneles de la web, detención de respuestas, precarga de Whisper y persistencia local.
+**Esperado:** cifras verificables a partir del CSV, documentos con marca, métricas sin contenido de conversaciones y mensajes claros sobre límites (no sustituye asesoría fiscal/legal).
+
 ## Puntuación
 
 | Punto | Criterio |

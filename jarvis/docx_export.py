@@ -117,16 +117,39 @@ def _markdown_body(content: str) -> tuple[str, str]:
     return title or "Documento de Jarvis", "".join(body)
 
 
-def build_docx(markdown: str) -> bytes:
-    """Return a polished, editable .docx byte stream from Markdown text."""
+def _brand_text(brand: dict | None, key: str, limit: int = 160) -> str:
+    if not isinstance(brand, dict):
+        return ""
+    value = brand.get(key)
+    if not isinstance(value, str):
+        return ""
+    return re.sub(r"\s+", " ", value).strip()[:limit]
+
+
+def build_docx(markdown: str, brand: dict | None = None) -> bytes:
+    """Return a polished, editable .docx byte stream from Markdown text.
+
+    `brand` es opcional: nombre de empresa, sector y moneda del perfil local.
+    Solo se usa para la portada y el encabezado; nunca se inventan datos.
+    """
     title, body = _markdown_body(markdown)
     safe_title = title[:160]
+    company = _brand_text(brand, "company", 120)
+    sector = _brand_text(brand, "sector", 120)
+    cover_brand = ""
+    if company:
+        cover_brand += _paragraph(company, align="center", after=80, bold=True,
+                                  color="123E58", size=26)
+    if sector:
+        cover_brand += _paragraph(sector, align="center", after=140,
+                                  color="547080", size=18)
     document = (
         '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
         'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>'
-        + _paragraph(safe_title, align="center", before=2400, after=180, bold=True,
-                     color="123E58", size=38)
-        + _paragraph("INFORME PROFESIONAL", align="center", after=1800,
+        + _paragraph(safe_title, align="center", before=2200 if cover_brand else 2400,
+                     after=180, bold=True, color="123E58", size=38)
+        + cover_brand
+        + _paragraph("INFORME PROFESIONAL", align="center", after=1500 if cover_brand else 1800,
                      color="2586A3", size=18)
         + _paragraph(f"Preparado el {date.today().strftime('%d/%m/%Y')}",
                      align="center", after=200, color="637887", size=20)
@@ -142,9 +165,11 @@ def build_docx(markdown: str) -> bytes:
               '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
               + "".join(f'<w:style w:type="paragraph" w:styleId="Heading{i}"><w:name w:val="heading {i}"/><w:basedOn w:val="Normal"/><w:uiPriority w:val="{i}"/><w:qFormat/></w:style>' for i in range(1, 4))
               + '</w:styles>')
+    header_name = escape((company or "JARVIS").upper()[:120])
     header = ('<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
               '<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:color="39A6BF" w:space="5"/></w:pBdr></w:pPr>'
-              '<w:r><w:rPr><w:color w:val="547080"/><w:sz w:val="16"/></w:rPr><w:t>JARVIS  ·  INFORME</w:t></w:r></w:p></w:hdr>')
+              '<w:r><w:rPr><w:color w:val="547080"/><w:sz w:val="16"/></w:rPr><w:t>'
+              + header_name + '  ·  INFORME</w:t></w:r></w:p></w:hdr>')
     footer = ('<w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
               '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:color w:val="71828C"/><w:sz w:val="16"/></w:rPr><w:t>Generado localmente  ·  Página </w:t></w:r>'
               '<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:ftr>')

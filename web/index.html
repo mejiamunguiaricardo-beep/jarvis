@@ -3,17 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#070d13" />
-    <title>Jarvis MK 3 · Asistente local</title>
-    <link rel="stylesheet" href="/src/style.css?v=11" />
-    <script src="/main.js?v=14" defer></script>
+    <meta name="theme-color" content="#04070c" />
+    <title>Jarvis MK 3 · Asistente administrativo local</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b141d'/%3E%3Ctext x='32' y='45' font-family='monospace' font-size='38' font-weight='700' fill='%2355d9f5' text-anchor='middle'%3EJ%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/src/style.css?v=23" />
+    <script src="/main.js?v=28" defer></script>
   </head>
   <body>
     <div class="dashboard">
       <header class="topbar">
         <a class="brand" href="#" aria-label="Jarvis, inicio">
           <span class="brand-mark">J</span>
-          <span class="brand-copy"><small>ASISTENTE PERSONAL</small><strong>J.A.R.V.I.S<span class="mk-badge">MK 3</span></strong></span>
+          <span class="brand-copy"><small>ASISTENTE ADMINISTRATIVO LOCAL</small><strong>J.A.R.V.I.S<span class="mk-badge">MK 3</span></strong></span>
         </a>
         <div class="clock-box"><span class="clock-glyph">◷</span><span id="clock">--:--</span><i></i><span>INTERFAZ LOCAL</span></div>
         <div class="top-status"><span id="top-status-light" class="status-light"></span><span id="top-status-label">OLLAMA</span><span class="status-divider"></span><span id="top-status-detail">EN ESTE DISPOSITIVO</span></div>
@@ -28,6 +29,7 @@
             <div class="model-info"><span>RÁPIDO</span><b id="fast-model">qwen3:0.6b</b></div>
             <div class="model-info"><span>INVESTIGACIÓN</span><b id="research-model">qwen3.5:4b</b></div>
             <div class="privacy-note"><span>◇</span><p>Conversación y perfil permanecen en esta laptop.</p></div>
+            <div class="company-strip" id="company-strip" hidden><span>◈</span><b id="company-name"></b><small id="company-sector"></small></div>
           </section>
 
           <p class="section-label section-gap">HERRAMIENTAS</p>
@@ -56,6 +58,27 @@
             <span class="toggle-track" aria-hidden="true"><span></span></span>
           </label>
 
+          <details class="side-card analysis-panel">
+            <summary><span class="tool-icon">▦</span><span><strong>Análisis de datos</strong><small>CSV o Excel, solo local</small></span><span class="chevron">⌄</span></summary>
+            <div class="analysis-body">
+              <label for="analysis-file">Archivo CSV o Excel (.xlsx)</label>
+              <input id="analysis-file" type="file" accept=".csv,.tsv,.txt,.tab,.xlsx,.xlsm" />
+              <button id="analyze-file" class="mini-button" type="button">Analizar archivo</button>
+              <p id="analysis-status" class="memory-status" aria-live="polite">Sube ventas, costos o inventario para obtener totales, márgenes y una gráfica.</p>
+              <small>El archivo se procesa en esta laptop y no se envía a internet.</small>
+            </div>
+          </details>
+
+          <details class="side-card templates-panel">
+            <summary><span class="tool-icon">▤</span><span><strong>Plantillas administrativas</strong><small>Cotización, minuta, informe y más</small></span><span class="chevron">⌄</span></summary>
+            <div class="template-body">
+              <label for="template-select">Elige una plantilla</label>
+              <select id="template-select"></select>
+              <button id="use-template" class="mini-button" type="button">Preparar en el chat</button>
+              <small>Completa los datos entre corchetes antes de enviar.</small>
+            </div>
+          </details>
+
           <details class="side-card profile-panel">
             <summary><span class="tool-icon">◎</span><span><strong>Mi perfil</strong><small>Memoria guardada localmente</small></span><span class="chevron">⌄</span></summary>
             <form id="profile-form">
@@ -71,6 +94,15 @@
               <textarea id="profile-goals" name="goals" maxlength="500" rows="2" placeholder="Ej. crear aplicaciones"></textarea>
               <label for="profile-preferences">Cómo prefieres que te explique</label>
               <textarea id="profile-preferences" name="preferences" maxlength="500" rows="2" placeholder="Ej. paso a paso y con ejemplos"></textarea>
+              <p class="profile-section">EMPRESA (OPCIONAL)</p>
+              <label for="profile-company">Nombre de la empresa</label>
+              <input id="profile-company" name="company" maxlength="120" placeholder="Ej. Comercializadora del Norte" />
+              <label for="profile-sector">Sector</label>
+              <input id="profile-sector" name="sector" maxlength="120" placeholder="Ej. comercio, servicios, manufactura" />
+              <label for="profile-position">Puesto</label>
+              <input id="profile-position" name="position" maxlength="120" placeholder="Ej. administración" />
+              <label for="profile-currency">Moneda</label>
+              <input id="profile-currency" name="currency" maxlength="16" placeholder="Ej. MXN" />
               <button class="mini-button" type="submit">Guardar perfil</button>
               <button id="test-voice" class="mini-button" type="button">Probar voz JARVIS</button>
               <button id="clear-profile" class="mini-button danger-button" type="button">Borrar todo</button>
@@ -91,6 +123,19 @@
             </div>
           </details>
 
+          <details class="side-card metrics-panel">
+            <summary><span class="tool-icon">◫</span><span><strong>Métricas de uso</strong><small>Tiempo ahorrado estimado</small></span><span class="chevron">⌄</span></summary>
+            <div class="metrics-body">
+              <div id="metric-grid" class="metric-grid"></div>
+              <p id="metrics-status" class="memory-status" aria-live="polite">Cargando métricas…</p>
+              <div class="metrics-actions">
+                <button id="refresh-metrics" class="mini-button" type="button">Actualizar</button>
+                <button id="reset-metrics" class="mini-button danger-button" type="button">Reiniciar</button>
+              </div>
+              <small>Solo cuenta acciones completadas; no guarda el contenido de tus consultas.</small>
+            </div>
+          </details>
+
           <details class="side-card whatsapp-panel">
             <summary><span class="tool-icon">↗</span><span><strong>WhatsApp</strong><small>Preparar mensaje para revisar</small></span><span class="chevron">⌄</span></summary>
             <form id="whatsapp-form">
@@ -108,13 +153,14 @@
         <section class="stage" aria-label="Interfaz de Jarvis">
           <div class="stage-overline"><span></span> INTERFAZ HOLOGRÁFICA <span></span></div>
           <section id="core" class="core" aria-label="Núcleo animado de Jarvis">
+            <div id="jarvis-center-orb" class="jarvis-center-orb" aria-hidden="true"></div>
             <canvas id="core-canvas" aria-hidden="true"></canvas>
             <div class="core-vignette"></div>
             <div class="core-center"><span>J</span><i></i></div>
             <div class="core-coordinates coordinate-left">A.I. <b>01</b></div>
             <div class="core-coordinates coordinate-right">CORE <b>ONLINE</b></div>
           </section>
-          <div class="stage-brand"><h1>J.A.R.V.I.S</h1><p>MARK II · ASISTENTE PERSONAL</p></div>
+          <div class="stage-brand"><h1>J.A.R.V.I.S</h1><p>MK 3 · ASISTENTE ADMINISTRATIVO LOCAL</p></div>
           <div class="state-badge"><i></i><span id="state" aria-live="polite">LISTO</span></div>
           <p class="hint">Estoy listo. Habla o escribe para comenzar.</p>
           <div id="mode-chips" class="mode-chips" aria-label="Modos activos">
@@ -123,13 +169,29 @@
             <span class="mode-chip" data-chip="research">INVESTIGACIÓN</span>
             <span class="mode-chip" data-chip="document">DOCUMENTO</span>
             <span class="mode-chip" data-chip="agent">AGENTE</span>
+            <span class="mode-chip" data-chip="company">EMPRESA</span>
           </div>
           <p id="error" class="error" role="alert" hidden></p>
           <div class="controls">
             <button id="talk" class="control-button mic-control" aria-label="Hablar"><span class="control-glyph">◖</span><span class="control-caption">HABLAR</span></button>
             <button id="voice" class="control-button voice-control" aria-label="Mantener audio de respuesta activo"><span class="control-glyph">◖))</span><span class="control-caption">AUDIO SIEMPRE</span></button>
+            <button id="gestures" class="control-button gesture-control" type="button" aria-label="Activar gestos con la mano" aria-expanded="false" aria-controls="jarvis-panel"><span class="control-glyph">◌</span><span class="control-caption">GESTOS</span></button>
           </div>
-          <div class="stage-foot"><span>ASISTENTE PERSONAL</span><span class="stage-foot-line"></span><span>APRENDER · CREAR · EXPLORAR</span></div>
+          <section id="jarvis-panel" class="jarvis-panel" aria-label="Panel de gestos JARVIS" hidden>
+            <div class="jarvis-head">
+              <strong>JARVIS · GESTOS</strong>
+              <span id="jarvis-status" role="status" aria-live="polite">Listo para activar la cámara.</span>
+              <button id="jarvis-close" type="button" aria-label="Cerrar panel de gestos">×</button>
+            </div>
+            <div class="jarvis-body">
+              <div class="jarvis-camera" aria-hidden="true">
+                <video id="jarvis-video" autoplay playsinline muted></video>
+                <canvas id="jarvis-overlay" width="640" height="480" aria-hidden="true"></canvas>
+              </div>
+            </div>
+            <p class="jarvis-help">La cámara trabaja sin mostrar vista previa. El núcleo JARVIS del centro responde a tus manos. Pinza con una mano y mueve para girar · pinza con ambas y separa/junta para zoom · toque rápido de pinza con una mano alterna el audio · toque rápido con ambas alterna investigación · <b>G</b> abre/cierra · <b>R</b> reinicia la vista.</p>
+          </section>
+          <div class="stage-foot"><span>ASISTENTE ADMINISTRATIVO</span><span class="stage-foot-line"></span><span>PLANEAR · ANALIZAR · DOCUMENTAR</span></div>
         </section>
 
         <section class="transcript" aria-label="Conversación con Jarvis">
@@ -144,11 +206,12 @@
               <strong>Canal listo</strong>
               <span class="empty-sub">Escribe, habla o elige una sugerencia.</span>
               <div class="quick-prompts" aria-label="Sugerencias para empezar">
-                <button class="quick-prompt" type="button" data-prompt="Resume el proyecto Jarvis en 5 puntos clave.">Resume el proyecto</button>
-                <button class="quick-prompt" type="button" data-prompt="Explícame qué es la programación orientada a objetos con un ejemplo.">Explícame un tema</button>
-                <button class="quick-prompt" type="button" data-prompt="Calcula la derivada de x^3 - 3x^2 + 2x paso a paso.">Deriva una función</button>
-                <button class="quick-prompt" type="button" data-prompt="Investiga en la web las novedades de la inteligencia artificial y cita las fuentes." data-mode="research">Investiga en la web</button>
-                <button class="quick-prompt" type="button" data-prompt="Crea un documento con técnicas de estudio eficaces." data-mode="document">Crea un documento</button>
+                <button class="quick-prompt" type="button" data-prompt="Redacta una cotización profesional para un cliente nuevo.">Cotiza un servicio</button>
+                <button class="quick-prompt" type="button" data-prompt="Redacta una minuta de reunión con acuerdos, responsables y fechas.">Haz una minuta</button>
+                <button class="quick-prompt" type="button" data-prompt="Elabora una comparativa de tres proveedores con criterios, tabla y recomendación.">Compara proveedores</button>
+                <button class="quick-prompt" type="button" data-prompt="Calcula el margen si los ingresos son 50000 y los costos 32000.">Calcula el margen</button>
+                <button class="quick-prompt" type="button" data-prompt="Investiga en la web tendencias de administración de empresas para 2027 y cita las fuentes." data-mode="research">Investiga tendencias</button>
+                <button class="quick-prompt" type="button" data-prompt="Crea un informe ejecutivo sobre la productividad del equipo." data-mode="document">Crea un informe</button>
               </div>
             </div>
             <div id="messages-end"></div>
@@ -161,7 +224,7 @@
           <div class="composer-hint"><span>↵</span> ENTER PARA ENVIAR <span class="composer-hint-right">OLLAMA · LOCAL</span></div>
         </section>
       </main>
-      <footer class="global-foot"><span>JARVIS UI <b>MK 3</b></span><span>HECHO PARA APRENDER Y CREAR</span><span>● SISTEMA DISPONIBLE</span></footer>
+      <footer class="global-foot"><span>JARVIS UI <b>MK 3</b></span><span>HECHO PARA ADMINISTRAR Y CREAR</span><span>● SISTEMA DISPONIBLE</span></footer>
     </div>
   </body>
 </html>

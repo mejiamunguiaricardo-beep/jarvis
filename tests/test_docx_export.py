@@ -25,6 +25,16 @@ class BuildDocxTest(unittest.TestCase):
         self.assertTrue(build_docx("").startswith(b"PK"))
         self.assertTrue(build_docx("solo texto").startswith(b"PK"))
 
+    def test_brand_appears_on_cover_and_header(self):
+        data = build_docx("# Informe\n\nContenido.\n",
+                          brand={"company": "Acme & Co", "sector": "Servicios"})
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            document = archive.read("word/document.xml").decode("utf-8")
+            header = archive.read("word/header1.xml").decode("utf-8")
+        self.assertIn("Acme &amp; Co", document)
+        self.assertIn("Servicios", document)
+        self.assertIn("ACME &amp; CO", header)
+
 
 if __name__ == "__main__":
     unittest.main()

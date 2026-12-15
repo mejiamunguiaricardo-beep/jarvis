@@ -41,6 +41,12 @@ class LatexExportTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_tex("   \n")
 
+    def test_brand_author_is_escaped(self):
+        tex = build_tex("# Informe\n\nContenido.\n",
+                        brand={"company": "Acme & Co", "sector": "Servicios"})
+        self.assertIn(r"\author{Acme \& Co \\ Servicios}", tex)
+        self.assertIn(r"\author{}", build_tex("# Informe\n\nContenido.\n"))
+
 
 @unittest.skipUnless(find_tectonic() is not None, "tectonic no instalado")
 class LatexPdfTest(unittest.TestCase):

@@ -8,22 +8,36 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from jarvis.agent import run_agent
+from jarvis.business import brand_from_profile, list_templates
 from jarvis.calc import detect_calculation
 from jarvis.calculus import SYMPY_AVAILABLE, solve_calculus
+from jarvis.data_analysis import DataError, analyze_table
 from jarvis.docx_export import build_docx
 from jarvis.envfile import load_local_env
 from jarvis.graphing import GRAPH_AVAILABLE, detect_graph_request, find_gnuplot, graph_markdown, render_plot
 from jarvis.latex_export import build_pdf, build_tex, find_tectonic
 from jarvis.maxima_math import MAXIMA_AVAILABLE
 from jarvis.memory import MemoryStore
-from jarvis.prompts import BRIEF_INSTRUCTION, BRIEF_SYSTEM_PROMPT, brief_answer
+from jarvis.metrics import MetricsError, reset_metrics
+from jarvis.metrics import record as record_metric
+from jarvis.metrics import summary as metrics_summary
+from jarvis.prompts import (
+    BRIEF_INSTRUCTION,
+    BRIEF_SYSTEM_PROMPT,
+    brief_answer,
+    creator_answer,
+    creator_instruction,
+    is_creator_question,
+)
 from jarvis.search import SearchError, search_status, search_web
 from jarvis.stt import FasterWhisperSTT
 from jarvis.voice import local_status, local_wav
@@ -38,8 +52,15 @@ PROFILE_FIELDS = {
     "languages": 200,
     "goals": 500,
     "preferences": 500,
+    "company": 120,
+    "sector": 120,
+    "position": 120,
+    "currency": 16,
 }
 profile_lock = threading.Lock()
+_SERVICE_CACHE: dict[str, tuple[float, bool]] = {}
+_SERVICE_CACHE_LOCK = threading.Lock()
+_SERVICE_CACHE_TTL = 3.0
 
 
 def load_profile():
@@ -53,13 +74,33 @@ def load_profile():
             if key in PROFILE_FIELDS and isinstance(value, str)}
 
 
+def load_brand() -> dict:
+    return brand_from_profile(load_profile())
+
+
+def track(kind: str) -> None:
+    """Registra una acción completada sin afectar la respuesta al usuario."""
+    try:
+        record_metric(kind)
+    except (OSError, MetricsError) as exc:
+        print(f"No se pudo registrar la métrica {kind}: {exc}", flush=True)
+
+
 def service_is_available(url: str) -> bool:
     """Check a local dependency without exposing an exception to the UI."""
+    now = time.monotonic()
+    with _SERVICE_CACHE_LOCK:
+        cached = _SERVICE_CACHE.get(url)
+        if cached and now - cached[0] < _SERVICE_CACHE_TTL:
+            return cached[1]
     try:
         with urllib.request.urlopen(url, timeout=1.5) as response:
-            return 200 <= response.status < 500
+            available = 200 <= response.status < 500
     except (OSError, ValueError):
-        return False
+        available = False
+    with _SERVICE_CACHE_LOCK:
+        _SERVICE_CACHE[url] = (now, available)
+    return available
 
 
 def save_download(data: bytes, name: str) -> Path:
@@ -105,6 +146,8 @@ En SQL, indica qué motor usas. Si no se especifica, usa SQLite y comprueba que 
 
 En investigaciones, no inventes datos, citas ni fuentes. En modo normal no tienes acceso a internet; en modo investigación puedes recibir resultados web que debes citar con las referencias numeradas que se proporcionen. Si te piden redactar un informe o documento, entrega contenido completo y bien organizado en Markdown. La interfaz puede guardarlo como Word; no digas que no puedes crear documentos ni afirmes que ya se guardó hasta que la persona pulse el botón.
 
+En tareas administrativas, entrega resultados profesionales y listos para revisar: cotizaciones, minutas, informes ejecutivos, comparativas de proveedores, análisis FODA y correos. Si faltan datos clave (cliente, cifras, fechas o condiciones), pide lo necesario o marca [dato pendiente]; no inventes cifras, datos fiscales ni compromisos.
+
 Sé paciente, amable y directo. Para tareas de aprendizaje, guía con pasos y ejemplos; si te piden un borrador, entrégalo organizado y explica cómo revisarlo y adaptarlo.
 
 FORMATO: en conversación normal, usa frases y párrafos cortos. Para informes y documentos, usa títulos Markdown claros, secciones completas, listas y tablas cuando ayuden a presentar el contenido. No inventes fuentes. Cuando incluyas código, ponlo en un bloque Markdown con la etiqueta del lenguaje, conserva la sintaxis y no lo escribas como prosa. La voz leerá la explicación; el código quedará visible en pantalla."""
@@ -116,6 +159,21 @@ stt = FasterWhisperSTT(
     language=os.getenv("JARVIS_LANGUAGE", "es"),
 )
 stt_lock = threading.Lock()
+WHISPER_PRELOAD = os.getenv("JARVIS_WHISPER_PRELOAD", "on").strip().lower() not in {
+    "0", "off", "false", "no", "disable", "disabled",
+}
+
+
+def preload_stt() -> None:
+    """Load Whisper in the background so the microphone is ready at first use."""
+    try:
+        with stt_lock:
+            stt.warmup()
+        print(f"Whisper ({stt.model_name}) precargado; el micrófono está listo.", flush=True)
+    except Exception as exc:  # noqa: BLE001 - la precarga nunca debe impedir arrancar la web
+        print(f"No se pudo precargar Whisper: {type(exc).__name__}: {exc}", flush=True)
+
+
 class JarvisHandler(SimpleHTTPRequestHandler):
     server_version = "Jarvis/2.0 MK2"
     sys_version = ""
@@ -139,12 +197,12 @@ class JarvisHandler(SimpleHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cross-Origin-Opener-Policy", "same-origin")
-        self.send_header("Permissions-Policy", "camera=(), geolocation=(), microphone=(self)")
+        self.send_header("Permissions-Policy", "camera=(self), geolocation=(), microphone=(self)")
         self.send_header(
             "Content-Security-Policy",
-            "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; "
-            "font-src 'self' https://fonts.gstatic.com; connect-src 'self'; img-src 'self' data:; "
-            "media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+            "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self'; "
+            "font-src 'self'; connect-src 'self' https://cdn.jsdelivr.net https://storage.googleapis.com; img-src 'self' data:; "
+            "media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
         )
         super().end_headers()
 
@@ -168,6 +226,14 @@ class JarvisHandler(SimpleHTTPRequestHandler):
             self.export_pdf()
         elif self.path == "/api/graph":
             self.export_graph()
+        elif self.path == "/api/analysis":
+            self.analyze_data()
+        elif self.path == "/api/templates":
+            self.send_templates()
+        elif self.path == "/api/metrics":
+            self.metrics_action()
+        elif self.path == "/api/warmup":
+            self.warmup()
         elif self.path == "/api/profile":
             self.save_profile()
         elif self.path == "/api/memory":
@@ -211,7 +277,12 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                                    (".docx", "word", "informe", "documento", "reporte")))
             model = OLLAMA_RESEARCH_MODEL if research_mode or document_request or brief else OLLAMA_FAST_MODEL
             brief_only = brief and not research_mode
+            if not document_mode and not document_request and is_creator_question(latest_user):
+                track("consultas")
+                self.send_json(200, {"answer": creator_answer(brief_only), "model": "jarvis", "sources": []})
+                return
             system_prompt = BRIEF_SYSTEM_PROMPT if brief_only else SYSTEM_PROMPT
+            system_prompt += creator_instruction(brief_only)
             profile = {} if brief_only else load_profile()
             profile_lines = [f"- {key}: {value}" for key, value in profile.items() if value.strip()]
             if profile_lines:
@@ -241,6 +312,7 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                     raise ValueError("Uno de los mensajes está vacío o es demasiado largo.")
                 messages.append({"role": item["role"], "content": content})
             if brief and calculation:
+                track("consultas")
                 self.send_json(200, {"answer": calculation.answer, "model": "calculadora", "sources": []})
                 return
             if graph_request:
@@ -252,10 +324,12 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 except RuntimeError as exc:
                     self.send_json(503, {"error": str(exc)})
                     return
+                track("consultas")
                 self.send_json(200, {"answer": answer, "model": "matplotlib", "sources": []})
                 return
             if calculus:
                 answer = calculus.result if brief else calculus.to_markdown()
+                track("consultas")
                 self.send_json(200, {"answer": answer, "model": "sympy", "sources": []})
                 return
             if research_mode:
@@ -318,6 +392,7 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 answer = brief_answer(answer)
                 if not answer:
                     raise RuntimeError("Ollama devolvió una respuesta vacía.")
+            track("consultas")
             self.send_json(200, {"answer": answer, "model": model, "sources": sources})
         except ValueError as exc:
             self.send_json(400, {"error": str(exc)})
@@ -356,8 +431,9 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 name = "documento_jarvis"
             if not name.lower().endswith(".docx"):
                 name = Path(name).stem + ".docx"
-            data = build_docx(content)
+            data = build_docx(content, brand=load_brand())
             destination = save_download(data, name)
+            track("documentos")
             self.send_json(200, {"filename": destination.name, "location": str(destination)})
         except ValueError as exc:
             self.send_json(400, {"error": str(exc)})
@@ -382,8 +458,9 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 name = "documento_jarvis"
             if not name.lower().endswith(".tex"):
                 name = Path(name).stem + ".tex"
-            data = build_tex(content).encode("utf-8")
+            data = build_tex(content, brand=load_brand()).encode("utf-8")
             destination = save_download(data, name)
+            track("documentos")
             self.send_json(200, {"filename": destination.name, "location": str(destination)})
         except ValueError as exc:
             self.send_json(400, {"error": str(exc)})
@@ -409,6 +486,20 @@ class JarvisHandler(SimpleHTTPRequestHandler):
             if not name.lower().endswith(".pdf"):
                 name = Path(name).stem + ".pdf"
             image_bytes = None
+            image = payload.get("image")
+            if image is not None:
+                if not isinstance(image, str) or not image.strip():
+                    raise ValueError("La imagen del PDF no es válida.")
+                if len(image) > 8 * 1024 * 1024:
+                    raise ValueError("La imagen del PDF es demasiado grande.")
+                if image.startswith("data:"):
+                    image = image.partition(",")[2]
+                try:
+                    image_bytes = base64.b64decode(image, validate=True)
+                except ValueError as exc:
+                    raise ValueError("La imagen del PDF no llegó en un formato válido.") from exc
+                if not image_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
+                    raise ValueError("La imagen del PDF debe ser PNG.")
             graph = payload.get("graph")
             if graph is not None:
                 if not isinstance(graph, dict):
@@ -425,8 +516,9 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                                           xmin=graph.get("xmin", -10.0),
                                           xmax=graph.get("xmax", 10.0),
                                           engine=graph.get("engine"))
-            data = build_pdf(content, image_bytes=image_bytes)
+            data = build_pdf(content, image_bytes=image_bytes, brand=load_brand())
             destination = save_download(data, name)
+            track("documentos")
             self.send_json(200, {"filename": destination.name, "location": str(destination)})
         except ValueError as exc:
             self.send_json(400, {"error": str(exc)})
@@ -463,6 +555,108 @@ class JarvisHandler(SimpleHTTPRequestHandler):
             self.send_json(503, {"error": str(exc)})
             return
         self.send_audio(data, "image/png")
+
+    def analyze_data(self):
+        try:
+            payload = self.read_json(10 * 1024 * 1024)
+            filename = payload.get("filename", "")
+            if not isinstance(filename, str) or not filename.strip():
+                raise ValueError("Falta el nombre del archivo.")
+            encoded = payload.get("data", "")
+            if not isinstance(encoded, str) or not encoded.strip():
+                raise ValueError("Falta el contenido del archivo.")
+            if len(encoded) > 8_000_000:
+                raise ValueError("El archivo es demasiado grande para analizarlo.")
+            try:
+                data = base64.b64decode(encoded, validate=True)
+            except ValueError as exc:
+                raise ValueError("El archivo no llegó en un formato válido.") from exc
+            currency = payload.get("currency", "")
+            if not isinstance(currency, str) or len(currency.strip()) > 16:
+                raise ValueError("La moneda no es válida.")
+            result = analyze_table(filename, data, currency=currency.strip())
+            chart = result.pop("chart_png", None)
+            if chart:
+                result["chart"] = "data:image/png;base64," + base64.b64encode(chart).decode("ascii")
+            else:
+                result["chart"] = None
+            track("analisis")
+            self.send_json(200, result)
+        except DataError as exc:
+            self.send_json(400, {"error": str(exc)})
+        except ValueError as exc:
+            self.send_json(400, {"error": str(exc)})
+        except OSError as exc:
+            print(f"No se pudo analizar el archivo: {exc}", flush=True)
+            self.send_json(500, {"error": "No pude analizar el archivo en este equipo."})
+
+    def send_templates(self):
+        self.send_json(200, {"templates": list_templates()})
+
+    def warmup(self):
+        """Precarga un modelo de Ollama o Whisper sin generar una respuesta visible."""
+        try:
+            payload = self.read_json(4 * 1024)
+            requested = payload.get("model", "fast")
+            if requested == "stt":
+                try:
+                    with stt_lock:
+                        stt.warmup()
+                except Exception as exc:  # noqa: BLE001 - no romper la UI si falla la precarga
+                    print(f"No se pudo precargar Whisper: {type(exc).__name__}: {exc}", flush=True)
+                    self.send_json(200, {"ok": False, "model": "stt"})
+                else:
+                    self.send_json(200, {"ok": True, "model": f"whisper:{stt.model_name}", "loaded": stt.loaded})
+                return
+            if requested == "fast":
+                target = OLLAMA_FAST_MODEL
+            elif requested in {"research", "document", "agent", "brief"}:
+                target = OLLAMA_RESEARCH_MODEL
+            elif isinstance(requested, str) and requested in {OLLAMA_FAST_MODEL, OLLAMA_RESEARCH_MODEL}:
+                target = requested
+            else:
+                raise ValueError("Modelo de precarga no válido.")
+            request = urllib.request.Request(
+                OLLAMA_URL + "/api/chat",
+                data=json.dumps({
+                    "model": target,
+                    "messages": [{"role": "user", "content": "ok"}],
+                    "think": False,
+                    "stream": False,
+                    "keep_alive": OLLAMA_KEEP_ALIVE,
+                    "options": {"num_ctx": JARVIS_NUM_CTX, "num_predict": 1},
+                }).encode(),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(request, timeout=OLLAMA_TIMEOUT) as response:
+                response.read()
+            self.send_json(200, {"ok": True, "model": target})
+        except ValueError as exc:
+            self.send_json(400, {"error": str(exc)})
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            print(f"No se pudo precargar el modelo: {type(exc).__name__}: {exc}", flush=True)
+            self.send_json(200, {"ok": False})
+
+    def metrics_action(self):
+        try:
+            payload = self.read_json(4 * 1024)
+            action = str(payload.get("action") or "summary").strip().lower()
+            if action == "reset":
+                reset_metrics()
+            elif action == "increment":
+                kind = payload.get("kind", "")
+                if not isinstance(kind, str):
+                    raise MetricsError("Tipo de métrica no válido.")
+                record_metric(kind)
+            elif action != "summary":
+                raise MetricsError("Acción de métricas no válida.")
+            self.send_json(200, metrics_summary())
+        except MetricsError as exc:
+            self.send_json(400, {"error": str(exc)})
+        except OSError as exc:
+            print(f"No se pudieron guardar las métricas: {exc}", flush=True)
+            self.send_json(500, {"error": "No pude guardar las métricas locales."})
 
     def save_profile(self):
         try:
@@ -557,7 +751,18 @@ class JarvisHandler(SimpleHTTPRequestHandler):
             graph_request = detect_graph_request(latest_user)
             model = OLLAMA_RESEARCH_MODEL if brief else OLLAMA_FAST_MODEL
             brief_only = brief
+            if is_creator_question(latest_user):
+                self.send_response(200)
+                self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(json.dumps({"content": creator_answer(brief_only)}, ensure_ascii=False).encode() + b"\n")
+                self.wfile.write(json.dumps({"done": True, "model": "jarvis"}, ensure_ascii=False).encode() + b"\n")
+                self.wfile.flush()
+                track("consultas")
+                return
             system_prompt = BRIEF_SYSTEM_PROMPT if brief_only else SYSTEM_PROMPT
+            system_prompt += creator_instruction(brief_only)
             profile = {} if brief_only else load_profile()
             profile_lines = [f"- {key}: {value}" for key, value in profile.items() if value.strip()]
             if profile_lines:
@@ -583,6 +788,7 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 self.wfile.write(json.dumps({"content": calculation.answer}, ensure_ascii=False).encode() + b"\n")
                 self.wfile.write(json.dumps({"done": True, "model": "calculadora"}, ensure_ascii=False).encode() + b"\n")
                 self.wfile.flush()
+                track("consultas")
                 return
             if graph_request:
                 try:
@@ -600,6 +806,7 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 self.wfile.write(json.dumps({"content": answer}, ensure_ascii=False).encode() + b"\n")
                 self.wfile.write(json.dumps({"done": True, "model": "matplotlib"}, ensure_ascii=False).encode() + b"\n")
                 self.wfile.flush()
+                track("consultas")
                 return
             if calculus:
                 answer = calculus.result if brief else calculus.to_markdown()
@@ -610,6 +817,7 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 self.wfile.write(json.dumps({"content": answer}, ensure_ascii=False).encode() + b"\n")
                 self.wfile.write(json.dumps({"done": True, "model": "sympy"}, ensure_ascii=False).encode() + b"\n")
                 self.wfile.flush()
+                track("consultas")
                 return
             options = {"num_ctx": JARVIS_NUM_CTX, "num_predict": 160 if brief else JARVIS_NUM_PREDICT}
             if brief:
@@ -640,6 +848,10 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                         break
                 self.wfile.write(json.dumps({"done": True, "model": model}, ensure_ascii=False).encode() + b"\n")
                 self.wfile.flush()
+                track("consultas")
+        except (BrokenPipeError, ConnectionResetError):
+            # El usuario detuvo la respuesta: se cierra el flujo sin ruido.
+            return
         except ValueError as exc:
             self.send_json(400, {"error": str(exc)})
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
@@ -666,6 +878,7 @@ class JarvisHandler(SimpleHTTPRequestHandler):
             # NO se permite `workspace` arbitrario desde la web; solo proyecto (o JARVIS_AGENT_WORKSPACE).
             result = run_agent(question, workspace=ROOT, model=model or None,
                                max_steps=max_steps, ollama_url=OLLAMA_URL, history=history)
+            track("agente")
             self.send_json(200, result)
         except ValueError as exc:
             self.send_json(400, {"error": str(exc)})
@@ -791,30 +1004,33 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                     print(f"Kokoro local no disponible ({type(exc).__name__}); uso voz local.", flush=True)
                 else:
                     self.send_audio(audio, "audio/wav")
+                    track("voces")
                     return
             # Voz JARVIS de Iron Man: Fish Audio primero si hay API key.
+            fish_fallback = False
             if engine in {"auto", "fish", "jarvis"} and api_key:
                 try:
                     audio = self.fish_audio(text, api_key)
                 except urllib.error.HTTPError as exc:
                     details = exc.read().decode("utf-8", errors="replace")
                     print(f"Fish Audio TTS respondió HTTP {exc.code}: {details}", flush=True)
-                    if engine in {"fish", "jarvis"}:
-                        self.send_json(502, {"error": f"Fish Audio no pudo generar la voz (HTTP {exc.code}). Revisa el ID de voz, la API key y el saldo de tu cuenta."})
-                        return
-                    print("Fish Audio falló; uso voz local.", flush=True)
+                    fish_fallback = True
+                    print("Fish Audio falló; uso voz local de respaldo.", flush=True)
                 except (urllib.error.URLError, TimeoutError) as exc:
                     print(f"No se pudo conectar con Fish Audio TTS: {exc}", flush=True)
-                    if engine in {"fish", "jarvis"}:
-                        self.send_json(502, {"error": "No pude conectar con Fish Audio para generar la voz."})
-                        return
-                    print("Fish Audio no disponible; uso voz local.", flush=True)
+                    fish_fallback = True
+                    print("Fish Audio no disponible; uso voz local de respaldo.", flush=True)
                 else:
                     self.send_audio(audio, "audio/mpeg")
+                    track("voces")
                     return
-            if engine in {"auto", "local", "piper", "espeak", "jarvis", "kokoro"}:
+            # Si Fish falla, la demo no se queda muda: Piper/espeak locales.
+            if engine in {"auto", "local", "piper", "espeak", "jarvis", "kokoro"} or fish_fallback:
                 try:
-                    audio = local_wav(text, "auto" if engine in {"local", "jarvis", "kokoro"} else engine)
+                    audio = local_wav(
+                        text,
+                        "auto" if engine in {"local", "jarvis", "kokoro", "fish"} else engine,
+                    )
                 except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
                     if engine != "auto":
                         self.send_json(503, {"error": f"No pude generar la voz local: {exc}"})
@@ -822,6 +1038,7 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                     print(f"Voz local no disponible: {exc}", flush=True)
                 else:
                     self.send_audio(audio, "audio/wav")
+                    track("voces")
                     return
             if engine in {"fish", "jarvis"}:
                 self.send_json(503, {"error": "Falta FISH_API_KEY en el .env de Jarvis para la voz de Iron Man."})
@@ -833,8 +1050,17 @@ class JarvisHandler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/api/health":
             voice = local_status()
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                ollama_future = pool.submit(service_is_available, OLLAMA_URL + "/api/tags")
+                searxng_future = pool.submit(
+                    service_is_available, SEARXNG_URL + "/search?q=jarvis&format=json"
+                )
+                kokoro_future = pool.submit(service_is_available, KOKORO_URL + "/health")
+                ollama_ready = ollama_future.result()
+                searxng_ready = searxng_future.result()
+                kokoro_ready = kokoro_future.result()
             voice["fish"] = bool(os.getenv("FISH_API_KEY"))
-            voice["kokoro"] = service_is_available(KOKORO_URL + "/health")
+            voice["kokoro"] = kokoro_ready
             voice["kokoro_voice"] = KOKORO_VOICE
             self.send_json(200, {
                 "engine": "ollama",
@@ -843,6 +1069,7 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 "models": {"normal": OLLAMA_FAST_MODEL, "investigacion": OLLAMA_RESEARCH_MODEL},
                 "agent": {"model": os.getenv("JARVIS_AGENT_MODEL", "qwen3.5:4b")},
                 "calculus": {"engine": "sympy", "available": SYMPY_AVAILABLE},
+                "stt": {"model": stt.model_name, "loaded": stt.loaded, "preload": WHISPER_PRELOAD},
                 "graphing": {
                     "default": (os.getenv("JARVIS_PLOT_ENGINE") or "matplotlib").strip().lower(),
                     "matplotlib": GRAPH_AVAILABLE,
@@ -852,12 +1079,18 @@ class JarvisHandler(SimpleHTTPRequestHandler):
                 "maxima": {"available": MAXIMA_AVAILABLE},
                 "search": search_status(),
                 "services": {
-                    "ollama": service_is_available(OLLAMA_URL + "/api/tags"),
-                    "searxng": service_is_available(SEARXNG_URL + "/search?q=jarvis&format=json"),
+                    "ollama": ollama_ready,
+                    "searxng": searxng_ready,
                     "voice": bool(os.getenv("FISH_API_KEY")) or voice["piper"] or voice["espeak"] or voice["kokoro"],
                 },
                 "tts": voice,
             })
+            return
+        if self.path == "/api/templates":
+            self.send_json(200, {"templates": list_templates()})
+            return
+        if self.path == "/api/metrics":
+            self.send_json(200, metrics_summary())
             return
         if self.path == "/api/profile":
             with profile_lock:
@@ -874,4 +1107,6 @@ class JarvisHandler(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     print(f"Jarvis MK 3 web local en http://127.0.0.1:8014 — Rápido: {OLLAMA_FAST_MODEL} — Investigación: {OLLAMA_RESEARCH_MODEL} — Ctrl+C para cerrar")
+    if WHISPER_PRELOAD:
+        threading.Thread(target=preload_stt, name="jarvis-whisper-preload", daemon=True).start()
     ThreadingHTTPServer(("127.0.0.1", 8014), JarvisHandler).serve_forever()

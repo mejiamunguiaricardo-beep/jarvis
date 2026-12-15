@@ -1,0 +1,11 @@
+Producto,Categoría,Precio,Costo,Unidades
+Café americano,Bebidas,35.00,12.00,180
+Capuchino,Bebidas,55.00,20.00,120
+Té chai,Bebidas,48.00,18.00,60
+Agua mineral,Bebidas,25.00,9.00,90
+Croissant,Panadería,32.00,14.00,75
+Bagel,Panadería,38.00,16.00,45
+Sandwich de pavo,Alimentos,75.00,38.00,55
+Ensalada César,Alimentos,85.00,42.00,35
+Brownie,Postres,40.00,15.00,70
+Cheesecake,Postres,58.00,24.00,40

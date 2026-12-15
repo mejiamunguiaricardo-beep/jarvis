@@ -146,7 +146,20 @@ def _blocks(lines: list[str], shift_headings: bool = False) -> list[str]:
     return out
 
 
-def build_tex(markdown: str, image_name: str | None = None) -> str:
+def _brand_author(brand: dict | None) -> str:
+    if not isinstance(brand, dict):
+        return ""
+    company = brand.get("company")
+    sector = brand.get("sector")
+    company = company.strip()[:120] if isinstance(company, str) else ""
+    sector = sector.strip()[:120] if isinstance(sector, str) else ""
+    if company and sector:
+        return escape_tex(company) + r" \\ " + escape_tex(sector)
+    return escape_tex(company or sector)
+
+
+def build_tex(markdown: str, image_name: str | None = None,
+              brand: dict | None = None) -> str:
     """Devuelve el documento LaTeX completo (.tex) a partir del Markdown."""
     if not isinstance(markdown, str) or not markdown.strip():
         raise ValueError("La respuesta está vacía para exportarla a LaTeX.")
@@ -180,7 +193,7 @@ def build_tex(markdown: str, image_name: str | None = None) -> str:
         r"\usepackage{graphicx}",
         r"\usepackage[colorlinks=true]{hyperref}",
         "\\title{" + escape_tex(title) + "}",
-        r"\author{}",
+        "\\author{" + _brand_author(brand) + "}",
         r"\date{\today}",
         r"\begin{document}",
         r"\maketitle",
@@ -201,7 +214,8 @@ def find_tectonic() -> Path | None:
 
 
 def build_pdf(markdown: str, image_bytes: bytes | None = None,
-              image_name: str = "grafica.png", timeout: int = 180) -> bytes:
+              image_name: str = "grafica.png", timeout: int = 180,
+              brand: dict | None = None) -> bytes:
     """Compila el PDF con Tectonic en un temporal aislado y devuelve los bytes.
 
     Tectonic no ejecuta shell-escape (no implementa \\write18): compilar un
@@ -213,7 +227,7 @@ def build_pdf(markdown: str, image_bytes: bytes | None = None,
         raise RuntimeError(
             "Tectonic no está instalado (instala el binario o define TECTONIC_BIN).")
     safe_image = re.sub(r"[^\w.-]+", "_", Path(image_name).name).strip("._") or "grafica.png"
-    tex = build_tex(markdown, image_name=safe_image if image_bytes else None)
+    tex = build_tex(markdown, image_name=safe_image if image_bytes else None, brand=brand)
     with tempfile.TemporaryDirectory(prefix="jarvis-tex-") as tmp:
         folder = Path(tmp)
         (folder / "documento.tex").write_text(tex, encoding="utf-8")

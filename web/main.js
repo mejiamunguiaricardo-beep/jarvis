@@ -5,6 +5,8 @@ let recorder = null;
 let recordingChunks = [];
 let fastModel = "qwen3:0.6b";
 let researchModel = "qwen3.5:4b";
+let streamFrame = 0;
+let activeRequest = null;
 
 const core = document.querySelector("#core");
 const stateLabel = document.querySelector("#state");
@@ -24,6 +26,7 @@ const composer = document.querySelector("#composer");
 const draft = document.querySelector("#draft");
 const sendButton = document.querySelector("#send");
 const list = document.querySelector("#messages");
+const conversationBody = document.querySelector(".conversation-body");
 const empty = document.querySelector("#empty");
 const count = document.querySelector("#message-count");
 const clockLabel = document.querySelector("#clock");
@@ -38,7 +41,59 @@ const modeChips = {
   research: document.querySelector('[data-chip="research"]'),
   document: document.querySelector('[data-chip="document"]'),
   agent: document.querySelector('[data-chip="agent"]'),
+  company: document.querySelector('[data-chip="company"]'),
 };
+const analysisFile = document.querySelector("#analysis-file");
+const analyzeButton = document.querySelector("#analyze-file");
+const analysisStatus = document.querySelector("#analysis-status");
+const templateSelect = document.querySelector("#template-select");
+const useTemplateButton = document.querySelector("#use-template");
+const metricGrid = document.querySelector("#metric-grid");
+const metricsStatus = document.querySelector("#metrics-status");
+const refreshMetricsButton = document.querySelector("#refresh-metrics");
+const resetMetricsButton = document.querySelector("#reset-metrics");
+const companyStrip = document.querySelector("#company-strip");
+const companyNameLabel = document.querySelector("#company-name");
+const companySectorLabel = document.querySelector("#company-sector");
+
+const STORAGE_KEY = "jarvis-mk3-conversation-v1";
+const MAX_STORED_MESSAGES = 40;
+let companyName = "";
+let companySector = "";
+let templates = [];
+const WARM_TTL_MS = 3 * 60 * 1000;
+const warmedModels = new Map();
+
+function currentWarmKind() {
+  if (documentMode?.checked) return "document";
+  if (agentMode?.checked) return "agent";
+  if (researchMode?.checked) return "research";
+  if (briefMode?.checked) return "brief";
+  return "fast";
+}
+
+function warmModel(kind = "fast") {
+  const key = kind === "fast" ? fastModel : kind === "stt" ? "stt" : researchModel;
+  const now = Date.now();
+  if (now - (warmedModels.get(key) || 0) < WARM_TTL_MS) return;
+  warmedModels.set(key, now);
+  void fetch("/api/warmup", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model: kind }),
+  }).then(async (response) => {
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || result.ok === false) warmedModels.delete(key);
+  }).catch(() => warmedModels.delete(key));
+}
+
+// Mantiene caliente el modelo del modo activo mientras la pestaña está visible.
+window.setInterval(() => {
+  if (!document.hidden) warmModel(currentWarmKind());
+}, WARM_TTL_MS);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) warmModel(currentWarmKind());
+});
 
 function syncModeChips() {
   if (modeChips.audio) modeChips.audio.classList.toggle("active", voiceEnabled);
@@ -46,6 +101,7 @@ function syncModeChips() {
   if (modeChips.research) modeChips.research.classList.toggle("active", !!researchMode?.checked);
   if (modeChips.document) modeChips.document.classList.toggle("active", !!documentMode?.checked);
   if (modeChips.agent) modeChips.agent.classList.toggle("active", !!agentMode?.checked);
+  if (modeChips.company) modeChips.company.classList.toggle("active", Boolean(companyName));
 }
 
 function updateClock() {
@@ -64,7 +120,7 @@ fetch("/api/health", { cache: "no-store" }).then((response) => response.json()).
   document.querySelector("#top-status-label").textContent = ready ? "OLLAMA" : "OLLAMA SIN CONEXIÓN";
   document.querySelector("#top-status-detail").textContent = services?.searxng ? "WEB DISPONIBLE" : "SOLO LOCAL";
   document.querySelector("#top-status-light").classList.toggle("offline", !ready);
-}).catch(() => {});
+}).catch(() => {}).finally(() => warmModel("fast"));
 
 function animateCore() {
   const canvas = document.querySelector("#core-canvas");
@@ -170,13 +226,31 @@ function animateCore() {
 
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
-  if (!reducedMotion) {
-    const frame = (time) => {
+  let frameId = 0;
+  let lastPaint = 0;
+  const frame = (time) => {
+    frameId = 0;
+    if (document.hidden) return;
+    // 30 fps bastan para una animación decorativa y reducen el uso de CPU.
+    if (time - lastPaint >= 33) {
+      lastPaint = time;
       paint(time);
-      requestAnimationFrame(frame);
-    };
-    requestAnimationFrame(frame);
-  }
+    }
+    frameId = requestAnimationFrame(frame);
+  };
+  const start = () => {
+    if (reducedMotion || frameId || document.hidden) return;
+    frameId = requestAnimationFrame(frame);
+  };
+  const stop = () => {
+    if (frameId) cancelAnimationFrame(frameId);
+    frameId = 0;
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stop();
+    else start();
+  });
+  start();
 }
 try {
   animateCore();
@@ -202,7 +276,15 @@ function setStatus(next) {
   talkCaption.textContent = next === "recording" ? "TERMINAR" : next === "thinking" || next === "speaking" ? "ESPERA" : "VOZ";
   talkButton.setAttribute("aria-label", next === "recording" ? "Terminar grabación" : "Hablar con Jarvis");
   draft.disabled = next === "recording" || next === "thinking" || next === "speaking";
-  sendButton.disabled = !draft.value.trim() || draft.disabled;
+  const thinking = next === "thinking";
+  sendButton.classList.toggle("stop", thinking);
+  sendButton.textContent = thinking ? "■" : "↑";
+  sendButton.setAttribute("aria-label", thinking ? "Detener respuesta" : "Enviar mensaje");
+  sendButton.disabled = thinking ? false : (!draft.value.trim() || draft.disabled);
+}
+
+function isNearBottom() {
+  return conversationBody.scrollHeight - conversationBody.scrollTop - conversationBody.clientHeight < 96;
 }
 
 function showError(message) {
@@ -384,7 +466,92 @@ function makeSpeechText(content) {
     .trim();
 }
 
-function renderMessages() {
+function persistableMessage(message) {
+  if (!message || typeof message.content !== "string" || !message.content) return null;
+  const clean = {
+    role: message.role === "user" ? "user" : "assistant",
+    content: message.content.slice(0, 20_000),
+    sources: Array.isArray(message.sources) ? message.sources.slice(0, 8) : [],
+  };
+  if (typeof message.filename === "string" && message.filename) clean.filename = message.filename;
+  if (typeof message.model === "string" && message.model) clean.model = message.model;
+  if (typeof message.elapsed === "number" && Number.isFinite(message.elapsed)) clean.elapsed = message.elapsed;
+  if (typeof message.modeLabel === "string" && message.modeLabel) clean.modeLabel = message.modeLabel;
+  if (typeof message.chart === "string"
+      && message.chart.startsWith("data:image/png;base64,")
+      && message.chart.length <= 500_000) {
+    clean.chart = message.chart;
+  }
+  if (Array.isArray(message.agentSteps) && message.agentSteps.length) {
+    clean.agentSteps = message.agentSteps.slice(0, 10).map((step) => ({
+      name: step?.name,
+      arguments: step?.arguments,
+      result: typeof step?.result === "string" ? step.result.slice(0, 600) : step?.result,
+    }));
+  }
+  return clean;
+}
+
+function saveConversation() {
+  try {
+    const payload = {
+      version: 1,
+      savedAt: Date.now(),
+      messages: messages.map(persistableMessage).filter(Boolean).slice(-MAX_STORED_MESSAGES),
+    };
+    let serialized = JSON.stringify(payload);
+    while (serialized.length > 900_000 && payload.messages.length > 1) {
+      payload.messages.shift();
+      serialized = JSON.stringify(payload);
+    }
+    localStorage.setItem(STORAGE_KEY, serialized);
+  } catch {
+    // localStorage puede estar desactivado o lleno; la conversación sigue en memoria.
+  }
+}
+
+let saveTimer = null;
+function scheduleConversationSave() {
+  window.clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(saveConversation, 500);
+}
+window.addEventListener("beforeunload", saveConversation);
+
+function restoreConversation() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    if (!data || !Array.isArray(data.messages)) return;
+    for (const item of data.messages.slice(-MAX_STORED_MESSAGES)) {
+      if (!item || !["user", "assistant"].includes(item.role) || typeof item.content !== "string" || !item.content) continue;
+      messages.push({
+        role: item.role,
+        content: item.content,
+        sources: Array.isArray(item.sources)
+          ? item.sources.filter((source) => source && typeof source.url === "string").slice(0, 8)
+          : [],
+        filename: typeof item.filename === "string" ? item.filename : suggestedDocxName("", item.content),
+        model: typeof item.model === "string" ? item.model : "",
+        elapsed: typeof item.elapsed === "number" ? item.elapsed : 0,
+        modeLabel: typeof item.modeLabel === "string" ? item.modeLabel : "",
+        chart: typeof item.chart === "string" && item.chart.startsWith("data:image/png;base64,") ? item.chart : null,
+        agentSteps: Array.isArray(item.agentSteps) ? item.agentSteps : [],
+      });
+    }
+    if (messages.length) renderMessages({ forceScroll: true });
+  } catch {
+    // Si el historial guardado está dañado, se ignora.
+  }
+}
+
+function renderMessages({ forceScroll = false } = {}) {
+  const wasNearBottom = isNearBottom();
+  const previousScroll = conversationBody.scrollTop;
+  if (streamFrame) {
+    window.cancelAnimationFrame(streamFrame);
+    streamFrame = 0;
+  }
   list.replaceChildren();
   for (const message of messages) {
     const row = document.createElement("li");
@@ -395,6 +562,16 @@ function renderMessages() {
     const text = document.createElement("div");
     text.className = "message-copy";
     renderMessageContent(text, message.content);
+    if (message.chart) {
+      const figure = document.createElement("figure");
+      figure.className = "analysis-figure";
+      const image = document.createElement("img");
+      image.src = message.chart;
+      image.alt = "Gráfica del análisis de datos";
+      image.loading = "lazy";
+      figure.append(image);
+      text.append(figure);
+    }
     row.append(who, text);
     if (message.agentSteps?.length) {
       const details = document.createElement("details");
@@ -476,15 +653,37 @@ function renderMessages() {
   list.hidden = !hasMessages;
   empty.hidden = hasMessages;
   count.textContent = hasMessages ? `${messages.length} ${messages.length === 1 ? "mensaje" : "mensajes"}` : "Aún vacía";
-  const conversationBody = document.querySelector(".conversation-body");
-  conversationBody.scrollTop = conversationBody.scrollHeight;
+  if (forceScroll || wasNearBottom) {
+    conversationBody.scrollTop = conversationBody.scrollHeight;
+  } else {
+    conversationBody.scrollTop = previousScroll;
+  }
+  scheduleConversationSave();
 }
 
-async function postJson(path, body) {
+function renderStreamingMessage(message) {
+  if (streamFrame) return;
+  streamFrame = window.requestAnimationFrame(() => {
+    streamFrame = 0;
+    const row = list.lastElementChild;
+    const copy = row?.querySelector(".message-copy");
+    if (!copy) {
+      renderMessages();
+      return;
+    }
+    const wasNearBottom = isNearBottom();
+    copy.replaceChildren();
+    renderMessageContent(copy, message.content);
+    if (wasNearBottom) conversationBody.scrollTop = conversationBody.scrollHeight;
+  });
+}
+
+async function postJson(path, body, signal) {
   const response = await fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    signal,
   });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || "Ocurrió un error.");
@@ -607,7 +806,7 @@ async function downloadAsPdf(message, button = null) {
     const response = await fetch("/api/pdf", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content: message.content, filename }),
+      body: JSON.stringify({ content: message.content, filename, image: message.chart || undefined }),
     });
     if (!response.ok) {
       const result = await response.json();
@@ -657,11 +856,12 @@ async function playVoice(text) {
   }
 }
 
-async function streamChat(path, body, onDelta) {
+async function streamChat(path, body, onDelta, signal) {
   const response = await fetch(path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    signal,
   });
   if (!response.ok) {
     let message = "Ocurrió un error.";
@@ -696,8 +896,10 @@ async function send(rawText) {
   showError("");
   draft.value = "";
   messages.push({ role: "user", content: text });
-  renderMessages();
+  renderMessages({ forceScroll: true });
   setStatus("thinking");
+  const controller = new AbortController();
+  activeRequest = controller;
   const startedAt = performance.now();
   const useAgent = agentMode?.checked && !documentMode.checked;
   const useStream = !useAgent && !researchMode.checked && !documentMode.checked && !briefMode.checked;
@@ -708,7 +910,7 @@ async function send(rawText) {
       const result = await postJson("/api/agent", {
         question: text,
         messages: messages.filter((m) => m.role === "user" || m.role === "assistant").slice(-20),
-      });
+      }, controller.signal);
       answer = result.answer || "";
       const steps = Array.isArray(result.steps) ? result.steps : [];
       const memoryHits = Array.isArray(result.memory) ? result.memory : [];
@@ -730,8 +932,8 @@ async function send(rawText) {
       renderMessages();
       const streamResult = await streamChat("/api/chat-stream", { messages: messages.slice(0, -1), brief: briefMode.checked }, (partial) => {
         assistantMessage.content = partial;
-        renderMessages();
-      });
+        renderStreamingMessage(assistantMessage);
+      }, controller.signal);
       if (streamResult.model) assistantMessage.model = streamResult.model;
       answer = streamResult.answer;
       assistantMessage.elapsed = (performance.now() - startedAt) / 1000;
@@ -743,7 +945,7 @@ async function send(rawText) {
         research: researchMode.checked,
         document_mode: documentMode.checked,
         brief: briefMode.checked,
-      });
+      }, controller.signal);
       answer = result.answer;
       sources = result.sources || [];
       const modeLabel = documentMode.checked ? "documento" : researchMode.checked ? "investigación" : briefMode.checked ? "directo" : "chat";
@@ -773,11 +975,21 @@ async function send(rawText) {
     }
   } catch (error) {
     const last = messages[messages.length - 1];
-    if (last?.role === "assistant" && !last.content) messages.pop();
-    showError(error instanceof Error ? error.message : "Jarvis no pudo responder.");
+    const aborted = error?.name === "AbortError";
+    if (last?.role === "assistant" && !last.content.trim()) {
+      messages.pop();
+    } else if (aborted && last?.role === "assistant") {
+      last.elapsed = (performance.now() - startedAt) / 1000;
+      last.modeLabel = `${last.modeLabel || "chat"} · detenido`;
+    }
+    if (!aborted) {
+      showError(error instanceof Error ? error.message : "Jarvis no pudo responder.");
+    }
     renderMessages();
   } finally {
+    if (activeRequest === controller) activeRequest = null;
     setStatus("idle");
+    saveConversation();
   }
 }
 
@@ -798,6 +1010,7 @@ documentMode.addEventListener("change", () => {
     briefMode.checked = false;
     briefMode.disabled = true;
     if (agentMode) { agentMode.checked = false; agentMode.disabled = true; }
+    warmModel("research");
   } else {
     researchMode.disabled = false;
     researchMode.checked = researchBeforeDocumentMode;
@@ -808,11 +1021,19 @@ documentMode.addEventListener("change", () => {
   syncModeChips();
 });
 
-researchMode?.addEventListener("change", syncModeChips);
-briefMode.addEventListener("change", () => { syncComposerPlaceholder(); syncModeChips(); });
+researchMode?.addEventListener("change", () => {
+  if (researchMode.checked) warmModel("research");
+  syncModeChips();
+});
+briefMode.addEventListener("change", () => {
+  if (briefMode.checked) warmModel("brief");
+  syncComposerPlaceholder();
+  syncModeChips();
+});
 agentMode?.addEventListener("change", () => {
   if (agentMode.checked) {
     briefMode.checked = false;
+    warmModel("agent");
   }
   syncComposerPlaceholder();
   syncModeChips();
@@ -822,6 +1043,8 @@ clearChatButton.addEventListener("click", () => {
   messages.splice(0, messages.length);
   showError("");
   renderMessages();
+  window.clearTimeout(saveTimer);
+  try { localStorage.removeItem(STORAGE_KEY); } catch {}
   draft.focus();
 });
 
@@ -860,6 +1083,7 @@ async function finishRecording(stream) {
 
 async function startRecording() {
   showError("");
+  warmModel("stt");
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     recordingChunks = [];
@@ -894,13 +1118,15 @@ function syncVoiceButton() {
 }
 syncVoiceButton();
 
-voiceButton.addEventListener("click", () => {
+function toggleVoiceOutput() {
   voiceEnabled = !voiceEnabled;
   syncVoiceButton();
   if (!voiceEnabled) {
     showError("");
   }
-});
+}
+
+voiceButton.addEventListener("click", toggleVoiceOutput);
 
 draft.addEventListener("input", () => {
   sendButton.disabled = !draft.value.trim() || draft.disabled;
@@ -908,6 +1134,10 @@ draft.addEventListener("input", () => {
 
 composer.addEventListener("submit", (event) => {
   event.preventDefault();
+  if (status === "thinking") {
+    activeRequest?.abort();
+    return;
+  }
   void send(draft.value);
 });
 
@@ -953,6 +1183,7 @@ async function loadProfile() {
     const field = profileForm.elements.namedItem(key);
     if (field) field.value = value;
   }
+  applyCompanyProfile(profile);
 }
 
 function formatMemoryTime(ts) {
@@ -1014,6 +1245,152 @@ async function loadMemory() {
   }
 }
 
+function applyCompanyProfile(profile) {
+  companyName = typeof profile?.company === "string" ? profile.company.trim() : "";
+  companySector = typeof profile?.sector === "string" ? profile.sector.trim() : "";
+  if (companyStrip) companyStrip.hidden = !companyName;
+  if (companyNameLabel) companyNameLabel.textContent = companyName;
+  if (companySectorLabel) companySectorLabel.textContent = companySector;
+  syncModeChips();
+}
+
+function readFileAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || "").split(",", 2)[1] || "");
+    reader.onerror = () => reject(new Error("No pude leer el archivo."));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function analyzeSelectedFile() {
+  const file = analysisFile?.files?.[0];
+  if (!file) {
+    analysisStatus.textContent = "Elige un archivo CSV o Excel.";
+    return;
+  }
+  if (!/\.(csv|tsv|txt|tab|xlsx|xlsm)$/i.test(file.name)) {
+    analysisStatus.textContent = "Formato no soportado. Usa CSV, TSV o Excel (.xlsx/.xlsm).";
+    return;
+  }
+  if (file.size > 5_000_000) {
+    analysisStatus.textContent = "El archivo supera los 5 MB. Divídelo en partes.";
+    return;
+  }
+  const currency = document.querySelector("#profile-currency")?.value.trim() || "";
+  showError("");
+  analyzeButton.disabled = true;
+  analysisStatus.textContent = "Leyendo y analizando el archivo…";
+  const startedAt = performance.now();
+  try {
+    const data = await readFileAsBase64(file);
+    const result = await postJson("/api/analysis", { filename: file.name, data, currency });
+    const answer = typeof result.answer === "string" ? result.answer : "Análisis completado.";
+    messages.push({ role: "user", content: `Analiza el archivo ${file.name}.` });
+    messages.push({
+      role: "assistant",
+      content: answer,
+      chart: result.chart || null,
+      sources: [],
+      filename: suggestedDocxName("", answer),
+      model: "análisis local",
+      elapsed: (performance.now() - startedAt) / 1000,
+      modeLabel: "análisis",
+    });
+    renderMessages();
+    saveConversation();
+    analysisStatus.textContent = `Listo: ${result.rows} filas y ${result.columns} columnas.`;
+    analysisFile.value = "";
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "No pude analizar el archivo.";
+    analysisStatus.textContent = message;
+    showError(message);
+  } finally {
+    analyzeButton.disabled = false;
+  }
+}
+
+async function loadTemplates() {
+  if (!templateSelect) return;
+  try {
+    const response = await fetch("/api/templates", { cache: "no-store" });
+    if (!response.ok) return;
+    const result = await response.json();
+    templates = Array.isArray(result.templates) ? result.templates : [];
+    templateSelect.replaceChildren();
+    for (const template of templates) {
+      if (!template || typeof template.id !== "string") continue;
+      const option = document.createElement("option");
+      option.value = template.id;
+      option.textContent = template.name || template.id;
+      option.title = template.description || "";
+      templateSelect.append(option);
+    }
+  } catch {
+    // El panel queda vacío; el resto de Jarvis sigue funcionando.
+  }
+}
+
+function useSelectedTemplate() {
+  const template = templates.find((item) => item.id === templateSelect?.value);
+  if (!template || typeof template.prompt !== "string") return;
+  draft.value = template.prompt;
+  draft.dispatchEvent(new Event("input"));
+  draft.focus();
+  void postJson("/api/metrics", { action: "increment", kind: "plantillas" }).catch(() => {});
+}
+
+const METRIC_LABELS = {
+  consultas: "Consultas",
+  documentos: "Documentos",
+  analisis: "Análisis",
+  plantillas: "Plantillas",
+  agente: "Agente",
+  voces: "Voces",
+};
+
+async function loadMetrics() {
+  if (!metricGrid || !metricsStatus) return;
+  metricsStatus.textContent = "Cargando métricas…";
+  try {
+    const response = await fetch("/api/metrics", { cache: "no-store" });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "No pude cargar las métricas.");
+    metricGrid.replaceChildren();
+    for (const [kind, value] of Object.entries(result.counters || {})) {
+      const card = document.createElement("div");
+      card.className = "metric-card";
+      const number = document.createElement("strong");
+      number.textContent = new Intl.NumberFormat("es-MX").format(Number(value) || 0);
+      const label = document.createElement("span");
+      label.textContent = METRIC_LABELS[kind] || kind;
+      card.append(number, label);
+      metricGrid.append(card);
+    }
+    const minutes = Number(result.estimate?.minutes) || 0;
+    metricsStatus.textContent = `Tiempo estimado ahorrado: ${new Intl.NumberFormat("es-MX").format(minutes)} min (${(minutes / 60).toFixed(1)} h).`;
+  } catch (error) {
+    metricsStatus.textContent = error instanceof Error ? error.message : "No pude cargar las métricas.";
+  }
+}
+
+analyzeButton?.addEventListener("click", () => void analyzeSelectedFile());
+analysisFile?.addEventListener("change", () => {
+  const file = analysisFile.files?.[0];
+  if (file) analysisStatus.textContent = `Archivo listo: ${file.name}`;
+});
+useTemplateButton?.addEventListener("click", useSelectedTemplate);
+refreshMetricsButton?.addEventListener("click", () => void loadMetrics());
+resetMetricsButton?.addEventListener("click", async () => {
+  if (!window.confirm("¿Reiniciar los contadores de uso? No borra conversaciones, perfil ni memoria.")) return;
+  try {
+    await postJson("/api/metrics", { action: "reset" });
+    await loadMetrics();
+  } catch (error) {
+    metricsStatus.textContent = error instanceof Error ? error.message : "No pude reiniciar las métricas.";
+  }
+});
+
 clearProfileButton?.addEventListener("click", async () => {
   if (!window.confirm("¿Borrar todo tu perfil guardado localmente? Esto no borra .env, secretos ni conversaciones, solo .jarvis-profile.json.")) return;
   profileStatus.textContent = "Borrando…";
@@ -1023,6 +1400,7 @@ clearProfileButton?.addEventListener("click", async () => {
     for (const field of profileForm.elements) {
       if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) field.value = "";
     }
+    applyCompanyProfile({});
     profileStatus.textContent = "Perfil borrado. No queda memoria personal guardada.";
   } catch (error) {
     profileStatus.textContent = error instanceof Error ? error.message : "No pude borrar el perfil.";
@@ -1049,7 +1427,8 @@ profileForm.addEventListener("submit", async (event) => {
   const profile = Object.fromEntries(new FormData(profileForm).entries());
   profileStatus.textContent = "Guardando…";
   try {
-    await postJson("/api/profile", profile);
+    const saved = await postJson("/api/profile", profile);
+    applyCompanyProfile(saved.profile || profile);
     profileStatus.textContent = "Perfil guardado solo en esta laptop. Jarvis lo usará en tus próximas respuestas.";
   } catch (error) {
     profileStatus.textContent = error instanceof Error ? error.message : "No pude guardar el perfil.";
@@ -1067,5 +1446,721 @@ clearMemoryButton?.addEventListener("click", async () => {
   }
 });
 
+/* --------------------------- JARVIS · Gestos --------------------------- */
+const gesturesButton = document.querySelector("#gestures");
+const jarvisPanel = document.querySelector("#jarvis-panel");
+const jarvisCenterOrb = document.querySelector("#jarvis-center-orb");
+const jarvisVideo = document.querySelector("#jarvis-video");
+const jarvisOverlay = document.querySelector("#jarvis-overlay");
+const jarvisStatus = document.querySelector("#jarvis-status");
+const jarvisCloseButton = document.querySelector("#jarvis-close");
+const JARVIS_BUNDLE_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/vision_bundle.mjs";
+const JARVIS_WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm";
+const JARVIS_MODEL_URL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+let jarvisSession = null;
+let jarvisGeneration = 0;
+let jarvisCenterOrbApi = null;
+let jarvisCenterOrbPromise = null;
+
+function setJarvisStatus(message) {
+  if (jarvisStatus) jarvisStatus.textContent = message;
+}
+
+function clampNumber(value, minimum, maximum) {
+  return Math.min(maximum, Math.max(minimum, value));
+}
+
+function distance2d(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function toggleResearchMode() {
+  if (!researchMode || researchMode.disabled) return false;
+  researchMode.checked = !researchMode.checked;
+  researchMode.dispatchEvent(new Event("change", { bubbles: true }));
+  return true;
+}
+
+async function createJarvisOrb(container) {
+  const THREE = await import("./vendor/three/three.module.min.js");
+  const [{ EffectComposer }, { RenderPass }, { ShaderPass }, { UnrealBloomPass }] = await Promise.all([
+    import("./vendor/three/addons/EffectComposer.js"),
+    import("./vendor/three/addons/RenderPass.js"),
+    import("./vendor/three/addons/ShaderPass.js"),
+    import("./vendor/three/addons/UnrealBloomPass.js"),
+  ]);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x020617);
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
+  const view = { radius: 5.4, theta: 0.65, phi: 1.28 };
+
+  function applyCamera() {
+    const x = view.radius * Math.sin(view.phi) * Math.sin(view.theta);
+    const y = view.radius * Math.cos(view.phi);
+    const z = view.radius * Math.sin(view.phi) * Math.cos(view.theta);
+    camera.position.set(x, y, z);
+    camera.lookAt(0, 0, 0);
+  }
+  applyCamera();
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 0.85;
+  container.appendChild(renderer.domElement);
+
+  const composer = new EffectComposer(renderer);
+  composer.setPixelRatio(renderer.getPixelRatio());
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 1.15, 0.7, 0.25);
+  composer.addPass(bloom);
+  const chromaticPass = new ShaderPass({
+    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uIntensity: { value: 0.004 } },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform sampler2D tDiffuse;
+      uniform float uTime;
+      uniform float uIntensity;
+      varying vec2 vUv;
+      void main() {
+        vec2 dir = vUv - vec2(0.5);
+        float offset = uIntensity * length(dir);
+        float flicker = 1.0 + 0.015 * sin(uTime * 24.0) * sin(uTime * 6.7);
+        vec4 cr = texture2D(tDiffuse, vUv + dir * offset);
+        vec4 cg = texture2D(tDiffuse, vUv);
+        vec4 cb = texture2D(tDiffuse, vUv - dir * offset * 0.5);
+        gl_FragColor = vec4(cr.r * 1.03, cg.g * 1.04, cb.b * 0.97, 1.0) * flicker;
+      }
+    `,
+  });
+  composer.addPass(chromaticPass);
+
+  scene.add(new THREE.AmbientLight(0x38bdf8, 0.35));
+  const orbGroup = new THREE.Group();
+  scene.add(orbGroup);
+
+  const COLORS = { bright: 0x5ee7ff, mid: 0x0ea5e9, dim: 0x075985, faint: 0x082f49, hot: 0xbfefff };
+  function lineMaterial(color, opacity) {
+    return new THREE.LineBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false });
+  }
+  function lineFromPoints(points, color, opacity) {
+    return new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), lineMaterial(color, opacity));
+  }
+  function latitudePoints(radius, latitude, segments = 72) {
+    const points = [];
+    for (let i = 0; i <= segments; i += 1) {
+      const angle = (i / segments) * Math.PI * 2;
+      points.push(new THREE.Vector3(radius * Math.cos(latitude) * Math.cos(angle), radius * Math.sin(latitude), radius * Math.cos(latitude) * Math.sin(angle)));
+    }
+    return points;
+  }
+  function meridianPoints(radius, longitude, segments = 72) {
+    const points = [];
+    for (let i = 0; i <= segments; i += 1) {
+      const latitude = (i / segments) * Math.PI - Math.PI / 2;
+      points.push(new THREE.Vector3(radius * Math.cos(latitude) * Math.cos(longitude), radius * Math.sin(latitude), radius * Math.cos(latitude) * Math.sin(longitude)));
+    }
+    return points;
+  }
+
+  const outerShell = new THREE.Group();
+  const R1 = 1.8;
+  for (let i = -8; i <= 8; i += 1) {
+    const latitude = (i / 8) * (Math.PI / 2) * 0.92;
+    const major = i % 4 === 0;
+    outerShell.add(lineFromPoints(latitudePoints(R1, latitude), major ? COLORS.mid : COLORS.faint, major ? 0.5 : 0.14));
+  }
+  for (let i = 0; i < 18; i += 1) {
+    const major = i % 6 === 0;
+    outerShell.add(lineFromPoints(meridianPoints(R1, (i / 18) * Math.PI * 2), major ? COLORS.mid : COLORS.faint, major ? 0.45 : 0.11));
+  }
+  for (const offset of [-0.18, -0.1, -0.04, 0, 0.04, 0.1, 0.18]) {
+    outerShell.add(lineFromPoints(latitudePoints(R1, offset, 96), Math.abs(offset) < 0.05 ? COLORS.bright : COLORS.mid, 0.55));
+  }
+  for (let cross = 0; cross < 4; cross += 1) {
+    const base = (cross / 4) * Math.PI * 2;
+    for (const offset of [-0.12, 0, 0.12]) {
+      outerShell.add(lineFromPoints(meridianPoints(R1, base + offset, 96), offset === 0 ? COLORS.bright : COLORS.mid, offset === 0 ? 0.75 : 0.35));
+    }
+  }
+  orbGroup.add(outerShell);
+
+  const hexNodes = new THREE.Group();
+  for (let i = 0; i < 10; i += 1) {
+    const phi = Math.acos(2 * Math.random() - 1);
+    const theta = Math.random() * Math.PI * 2;
+    const radius = R1 + 0.04;
+    const geometry = new THREE.EdgesGeometry(new THREE.CircleGeometry(0.07 + Math.random() * 0.03, 6));
+    const node = new THREE.LineSegments(geometry, lineMaterial(COLORS.dim, 0.55));
+    node.position.set(radius * Math.sin(phi) * Math.cos(theta), radius * Math.cos(phi), radius * Math.sin(phi) * Math.sin(theta));
+    node.lookAt(0, 0, 0);
+    hexNodes.add(node);
+  }
+  orbGroup.add(hexNodes);
+
+  const shell2 = new THREE.Group();
+  const R2 = 2.02;
+  for (let i = 0; i < 10; i += 1) {
+    const latitude = (Math.random() - 0.5) * Math.PI * 0.7;
+    const start = Math.random() * Math.PI * 2;
+    const length = 0.5 + Math.random();
+    const points = [];
+    for (let j = 0; j <= 36; j += 1) {
+      const angle = start + (j / 36) * length;
+      points.push(new THREE.Vector3(R2 * Math.cos(latitude) * Math.cos(angle), R2 * Math.sin(latitude), R2 * Math.cos(latitude) * Math.sin(angle)));
+    }
+    shell2.add(lineFromPoints(points, COLORS.mid, 0.28));
+  }
+  orbGroup.add(shell2);
+
+  const orbitGroup = new THREE.Group();
+  const orbitPoints = [];
+  for (let i = 0; i <= 96; i += 1) {
+    const angle = (i / 96) * Math.PI * 2;
+    orbitPoints.push(new THREE.Vector3(Math.cos(angle) * 2.35, 0, Math.sin(angle) * 2.35));
+  }
+  orbitGroup.add(lineFromPoints(orbitPoints, COLORS.mid, 0.5));
+  for (let i = 0; i < 4; i += 1) {
+    const angle = (i / 4) * Math.PI * 2 + 0.4;
+    const satellite = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.045),
+      new THREE.MeshBasicMaterial({ color: COLORS.bright, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false }),
+    );
+    satellite.position.set(Math.cos(angle) * 2.35, 0, Math.sin(angle) * 2.35);
+    orbitGroup.add(satellite);
+  }
+  orbitGroup.rotation.z = 0.38;
+  orbitGroup.rotation.x = 0.18;
+  orbGroup.add(orbitGroup);
+
+  const innerCore = new THREE.Group();
+  const R3 = 0.95;
+  for (let s = 0; s < 4; s += 1) {
+    const points = [];
+    const turns = 2.2 + s * 0.35;
+    const phase = (s / 4) * Math.PI * 2;
+    for (let i = 0; i <= 180; i += 1) {
+      const t = i / 180;
+      const latitude = t * Math.PI - Math.PI / 2;
+      const longitude = t * turns * Math.PI * 2 + phase;
+      points.push(new THREE.Vector3(R3 * Math.cos(latitude) * Math.cos(longitude), R3 * Math.sin(latitude), R3 * Math.cos(latitude) * Math.sin(longitude)));
+    }
+    innerCore.add(lineFromPoints(points, 0x38bdf8, 0.38));
+  }
+  for (let i = -3; i <= 3; i += 1) {
+    innerCore.add(lineFromPoints(latitudePoints(R3, (i / 3) * (Math.PI / 2) * 0.8, 48), COLORS.faint, 0.22));
+  }
+  for (let i = 0; i < 8; i += 1) {
+    innerCore.add(lineFromPoints(meridianPoints(R3, (i / 8) * Math.PI * 2, 48), COLORS.faint, 0.16));
+  }
+  orbGroup.add(innerCore);
+
+  const icoWire = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(0.32, 0)),
+    lineMaterial(0x7dd3fc, 0.85),
+  );
+  orbGroup.add(icoWire);
+  const coreMaterial = new THREE.MeshBasicMaterial({ color: 0x0284c7, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false });
+  const coreSphere = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 16), coreMaterial);
+  orbGroup.add(coreSphere);
+  const glowMaterial = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false });
+  const glowSphere = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 16), glowMaterial);
+  orbGroup.add(glowSphere);
+
+  const CODE_SNIPPETS = ["sys.init()", "0xFF3A", "malloc()", ">> SCAN", "ACK", "SYNC OK", "exec()", "hash256", "core.0", ">>> RDY", "HEAP 4K", "TCP/SYN", "kernel.d", "fork()", "AES-256", "TLS 1.3", "200 OK", "fn main", "async {}", "spawn()"];
+  function makeTextSprite(text) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 256;
+    canvas.height = 32;
+    const ctx = canvas.getContext("2d");
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.8 }));
+    if (!ctx) return sprite;
+    ctx.font = "700 15px ui-monospace, monospace";
+    ctx.fillStyle = `rgba(125, 211, 252, ${0.45 + Math.random() * 0.45})`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, 128, 16);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.minFilter = THREE.LinearFilter;
+    sprite.material.map = texture;
+    sprite.material.needsUpdate = true;
+    sprite.scale.set(0.82, 0.1, 1);
+    return sprite;
+  }
+  const textSprites = [];
+  for (let i = 0; i < 36; i += 1) {
+    const sprite = makeTextSprite(CODE_SNIPPETS[Math.floor(Math.random() * CODE_SNIPPETS.length)]);
+    const data = {
+      phi: Math.acos(2 * Math.random() - 1),
+      theta: Math.random() * Math.PI * 2,
+      radius: 1.25 + Math.random() * 0.75,
+      speed: (0.0015 + Math.random() * 0.0025) * (Math.random() > 0.5 ? 1 : -1),
+    };
+    sprite.userData = data;
+    textSprites.push(sprite);
+    orbGroup.add(sprite);
+  }
+
+  function makeDotTexture() {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 64;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return null;
+    const gradient = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gradient.addColorStop(0, "rgba(186,240,255,1)");
+    gradient.addColorStop(0.35, "rgba(56,189,248,0.65)");
+    gradient.addColorStop(1, "rgba(2,132,199,0)");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 64, 64);
+    return new THREE.CanvasTexture(canvas);
+  }
+  const dustCount = 450;
+  const dustPositions = new Float32Array(dustCount * 3);
+  for (let i = 0; i < dustCount; i += 1) {
+    const radius = 0.5 + Math.pow(Math.random(), 0.6) * 2.8;
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(2 * Math.random() - 1);
+    dustPositions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+    dustPositions[i * 3 + 1] = radius * Math.cos(phi);
+    dustPositions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
+  }
+  const dustGeometry = new THREE.BufferGeometry();
+  dustGeometry.setAttribute("position", new THREE.Float32BufferAttribute(dustPositions, 3));
+  const dust = new THREE.Points(dustGeometry, new THREE.PointsMaterial({
+    color: COLORS.bright,
+    map: makeDotTexture(),
+    size: 0.055,
+    transparent: true,
+    opacity: 0.45,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    sizeAttenuation: true,
+  }));
+  orbGroup.add(dust);
+
+  function makeScanRing(radius, thickness) {
+    const mesh = new THREE.Mesh(
+      new THREE.RingGeometry(radius - thickness, radius + thickness, 96),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.15, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    mesh.rotation.x = Math.PI / 2;
+    return mesh;
+  }
+  const scanRing1 = makeScanRing(R1, 0.015);
+  const scanRing2 = makeScanRing(R3, 0.01);
+  orbGroup.add(scanRing1, scanRing2);
+
+  function resize() {
+    const width = Math.max(1, container.clientWidth);
+    const height = Math.max(1, container.clientHeight);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    renderer.setSize(width, height, false);
+    composer.setSize(width, height);
+  }
+
+  function rotateBy(deltaTheta, deltaPhi) {
+    view.theta += deltaTheta;
+    view.phi = clampNumber(view.phi + deltaPhi, 0.18, Math.PI - 0.18);
+    applyCamera();
+  }
+  function zoomBy(factor) {
+    view.radius = clampNumber(view.radius * factor, 2.8, 9);
+    applyCamera();
+  }
+  function resetView() {
+    view.radius = 5.4;
+    view.theta = 0.65;
+    view.phi = 1.28;
+    applyCamera();
+  }
+
+  let dragging = false;
+  let lastX = 0;
+  let lastY = 0;
+  function onPointerDown(event) {
+    dragging = true;
+    lastX = event.clientX;
+    lastY = event.clientY;
+    try { container.setPointerCapture(event.pointerId); } catch {}
+  }
+  function onPointerMove(event) {
+    if (!dragging) return;
+    const dx = event.clientX - lastX;
+    const dy = event.clientY - lastY;
+    lastX = event.clientX;
+    lastY = event.clientY;
+    rotateBy(dx * 0.006, dy * 0.005);
+  }
+  function onPointerUp(event) {
+    dragging = false;
+    try { container.releasePointerCapture(event.pointerId); } catch {}
+  }
+  function onWheel(event) {
+    event.preventDefault();
+    zoomBy(event.deltaY > 0 ? 1.09 : 0.92);
+  }
+  container.addEventListener("pointerdown", onPointerDown);
+  container.addEventListener("pointermove", onPointerMove);
+  container.addEventListener("pointerup", onPointerUp);
+  container.addEventListener("pointercancel", onPointerUp);
+  container.addEventListener("wheel", onWheel, { passive: false });
+  container.addEventListener("dblclick", resetView);
+
+  const resizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : null;
+  if (resizeObserver) resizeObserver.observe(container);
+  else window.addEventListener("resize", resize);
+
+  const startedAt = performance.now();
+  let animationId = 0;
+  let disposed = false;
+  function animate() {
+    if (disposed) return;
+    animationId = requestAnimationFrame(animate);
+    const t = (performance.now() - startedAt) / 1000;
+    orbGroup.rotation.y += 0.0035;
+    orbGroup.rotation.x += 0.0011;
+    outerShell.rotation.y += 0.0011;
+    outerShell.rotation.x = Math.sin(t * 0.07) * 0.04;
+    shell2.rotation.y -= 0.0007;
+    shell2.rotation.z = Math.sin(t * 0.1) * 0.02;
+    innerCore.rotation.y -= 0.005;
+    innerCore.rotation.z += 0.002;
+    orbitGroup.rotation.y += 0.004;
+    icoWire.rotation.x += 0.008;
+    icoWire.rotation.y += 0.011;
+    const surge = Math.pow(Math.max(0, Math.sin(t * 0.45)), 5);
+    coreSphere.scale.setScalar(1 + surge * 0.35 + Math.sin(t * 4) * 0.03);
+    coreMaterial.opacity = 0.16 + surge * 0.25;
+    glowSphere.scale.setScalar(1 + surge * 0.5);
+    glowMaterial.opacity = 0.04 + surge * 0.08;
+    for (const sprite of textSprites) {
+      const data = sprite.userData;
+      data.theta += data.speed;
+      sprite.position.set(data.radius * Math.sin(data.phi) * Math.cos(data.theta), data.radius * Math.cos(data.phi), data.radius * Math.sin(data.phi) * Math.sin(data.theta));
+    }
+    scanRing1.position.y = Math.sin(t * 0.35) * R1;
+    const chord1 = Math.sqrt(Math.max(0.01, R1 * R1 - scanRing1.position.y * scanRing1.position.y)) / R1;
+    scanRing1.scale.set(chord1, chord1, 1);
+    scanRing1.material.opacity = 0.14 + Math.abs(Math.sin(t * 0.35)) * 0.1;
+    scanRing2.position.y = Math.sin(t * 0.5 + 1) * R3;
+    const chord2 = Math.sqrt(Math.max(0.01, R3 * R3 - scanRing2.position.y * scanRing2.position.y)) / R3;
+    scanRing2.scale.set(chord2, chord2, 1);
+    scanRing2.material.opacity = 0.1 + Math.abs(Math.sin(t * 0.5 + 1)) * 0.08;
+    dust.rotation.y += 0.00025;
+    bloom.strength = 1.22 + Math.sin(t * 0.7) * 0.18;
+    if (chromaticPass.uniforms && chromaticPass.uniforms.uTime) chromaticPass.uniforms.uTime.value = t;
+    composer.render();
+  }
+
+  resize();
+  animate();
+
+  return {
+    rotateBy,
+    zoomBy,
+    resetView,
+    dispose() {
+      disposed = true;
+      cancelAnimationFrame(animationId);
+      if (resizeObserver) resizeObserver.disconnect();
+      else window.removeEventListener("resize", resize);
+      container.removeEventListener("pointerdown", onPointerDown);
+      container.removeEventListener("pointermove", onPointerMove);
+      container.removeEventListener("pointerup", onPointerUp);
+      container.removeEventListener("pointercancel", onPointerUp);
+      container.removeEventListener("wheel", onWheel);
+      container.removeEventListener("dblclick", resetView);
+      scene.traverse((object) => {
+        if (object.geometry) object.geometry.dispose();
+        const materials = Array.isArray(object.material) ? object.material : (object.material ? [object.material] : []);
+        for (const material of materials) {
+          if (material.map) material.map.dispose();
+          material.dispose();
+        }
+      });
+      if (typeof composer.dispose === "function") composer.dispose();
+      renderer.dispose();
+      renderer.domElement.remove();
+    },
+  };
+}
+
+function ensureJarvisCenterOrb() {
+  if (jarvisCenterOrbApi) return Promise.resolve(jarvisCenterOrbApi);
+  if (!jarvisCenterOrb) return Promise.resolve(null);
+  if (!jarvisCenterOrbPromise) {
+    jarvisCenterOrbPromise = createJarvisOrb(jarvisCenterOrb)
+      .then((api) => {
+        jarvisCenterOrbApi = api;
+        core.classList.add("jarvis-center-active");
+        return api;
+      })
+      .catch((error) => {
+        console.warn("No se pudo cargar el núcleo JARVIS del centro; se conserva la animación 2D.", error);
+        jarvisCenterOrbPromise = null;
+        return null;
+      });
+  }
+  return jarvisCenterOrbPromise;
+}
+
+async function createJarvisHandLandmarker() {
+  const vision = await import(JARVIS_BUNDLE_URL);
+  const fileset = await vision.FilesetResolver.forVisionTasks(JARVIS_WASM_URL);
+  const options = {
+    baseOptions: { modelAssetPath: JARVIS_MODEL_URL, delegate: "GPU" },
+    runningMode: "VIDEO",
+    numHands: 2,
+    minHandDetectionConfidence: 0.6,
+    minHandPresenceConfidence: 0.6,
+    minTrackingConfidence: 0.6,
+  };
+  try {
+    return await vision.HandLandmarker.createFromOptions(fileset, options);
+  } catch {
+    options.baseOptions.delegate = "CPU";
+    return vision.HandLandmarker.createFromOptions(fileset, options);
+  }
+}
+
+function createJarvisGestureProcessor(orbApi) {
+  const PINCH_ON = 0.32;
+  const PINCH_OFF = 0.46;
+  const states = new Map();
+  let mode = "idle";
+  let candidate = null;
+  let previousGrab = null;
+  let previousDistance = null;
+  let cooldownUntil = 0;
+
+  return {
+    update(result) {
+      const landmarks = result?.landmarks || [];
+      const handedness = result?.handedness || [];
+      const seen = new Set();
+      const pinched = [];
+
+      landmarks.forEach((landmarksForHand, index) => {
+        const label = handedness[index]?.[0]?.categoryName || `hand-${index}`;
+        seen.add(label);
+        const wrist = landmarksForHand[0];
+        const thumbTip = landmarksForHand[4];
+        const indexTip = landmarksForHand[8];
+        const middleMcp = landmarksForHand[9];
+        if (!wrist || !thumbTip || !indexTip || !middleMcp) return;
+        const handScale = distance2d(wrist, middleMcp);
+        if (handScale < 1e-6) return;
+        const pinchRatio = distance2d(thumbTip, indexTip) / handScale;
+        let state = states.get(label);
+        if (!state) {
+          state = {
+            pinching: false,
+            grab: { x: 1 - (thumbTip.x + indexTip.x) / 2, y: (thumbTip.y + indexTip.y) / 2 },
+          };
+          states.set(label, state);
+        }
+        if (state.pinching && pinchRatio > PINCH_OFF) state.pinching = false;
+        else if (!state.pinching && pinchRatio < PINCH_ON) state.pinching = true;
+        const rawGrab = { x: 1 - (thumbTip.x + indexTip.x) / 2, y: (thumbTip.y + indexTip.y) / 2 };
+        state.grab.x += (rawGrab.x - state.grab.x) * 0.45;
+        state.grab.y += (rawGrab.y - state.grab.y) * 0.45;
+        if (state.pinching) pinched.push(state.grab);
+      });
+
+      for (const key of [...states.keys()]) {
+        if (!seen.has(key)) states.delete(key);
+      }
+
+      const nextMode = pinched.length >= 2 ? "zoom" : pinched.length === 1 ? "spin" : "idle";
+      const now = performance.now();
+      if (nextMode !== mode) {
+        if (mode !== "idle" && nextMode === "idle" && candidate && now - candidate.startedAt < 380 && !candidate.moved && now >= cooldownUntil) {
+          if (candidate.mode === "spin") {
+            toggleVoiceOutput();
+            setJarvisStatus(`Audio ${voiceEnabled ? "activado" : "desactivado"} con un toque de pinza.`);
+          } else if (candidate.mode === "zoom" && toggleResearchMode()) {
+            setJarvisStatus(`Investigación ${researchMode.checked ? "activada" : "desactivada"} con ambas manos.`);
+          }
+          cooldownUntil = now + 1100;
+        }
+        candidate = nextMode === "idle" ? null : { mode: nextMode, startedAt: now, moved: false };
+        previousGrab = null;
+        previousDistance = null;
+        mode = nextMode;
+      }
+
+      if (mode === "spin" && pinched[0]) {
+        if (previousGrab) {
+          const dx = pinched[0].x - previousGrab.x;
+          const dy = pinched[0].y - previousGrab.y;
+          if (candidate && Math.hypot(dx, dy) > 0.012) candidate.moved = true;
+          orbApi?.rotateBy(dx * 3.2, dy * 3.2);
+        }
+        previousGrab = { ...pinched[0] };
+      } else if (mode === "zoom" && pinched.length >= 2) {
+        const distance = distance2d(pinched[0], pinched[1]);
+        if (previousDistance && distance > 1e-4) {
+          if (candidate && Math.abs(distance - previousDistance) > 0.004) candidate.moved = true;
+          orbApi?.zoomBy(clampNumber(previousDistance / distance, 0.92, 1.09));
+        }
+        previousDistance = distance;
+      }
+      return landmarks;
+    },
+  };
+}
+
+function drawJarvisOverlay(landmarks) {
+  if (!jarvisOverlay) return;
+  const ctx = jarvisOverlay.getContext("2d");
+  if (!ctx) return;
+  ctx.clearRect(0, 0, jarvisOverlay.width, jarvisOverlay.height);
+  for (const hand of landmarks || []) {
+    const thumbTip = hand[4];
+    const indexTip = hand[8];
+    const wrist = hand[0];
+    const middleMcp = hand[9];
+    if (!thumbTip || !indexTip || !wrist || !middleMcp) continue;
+    const scale = distance2d(wrist, middleMcp);
+    const pinched = scale > 1e-6 && distance2d(thumbTip, indexTip) / scale < 0.32;
+    const tx = (1 - thumbTip.x) * jarvisOverlay.width;
+    const ty = thumbTip.y * jarvisOverlay.height;
+    const ix = (1 - indexTip.x) * jarvisOverlay.width;
+    const iy = indexTip.y * jarvisOverlay.height;
+    ctx.strokeStyle = pinched ? "#38bdf8" : "rgba(85, 217, 245, 0.75)";
+    ctx.lineWidth = pinched ? 3 : 2;
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(ix, iy);
+    ctx.stroke();
+    ctx.fillStyle = pinched ? "#bae6fd" : "#9beaff";
+    for (const [x, y] of [[tx, ty], [ix, iy]]) {
+      ctx.beginPath();
+      ctx.arc(x, y, pinched ? 6 : 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+function closeJarvisPanel() {
+  jarvisGeneration += 1;
+  const session = jarvisSession;
+  jarvisSession = null;
+  if (session) {
+    session.disposed = true;
+    if (session.loopId) cancelAnimationFrame(session.loopId);
+    try { session.landmarker?.close(); } catch {}
+    session.stream?.getTracks().forEach((track) => track.stop());
+    // El núcleo del centro es compartido por la página: cerrar Gestos solo detiene cámara/modelo.
+  }
+  if (jarvisVideo) jarvisVideo.srcObject = null;
+  drawJarvisOverlay([]);
+  if (jarvisPanel) jarvisPanel.hidden = true;
+  if (gesturesButton) {
+    gesturesButton.disabled = false;
+    gesturesButton.setAttribute("aria-expanded", "false");
+  }
+  setJarvisStatus("Listo para activar la cámara.");
+}
+
+async function openJarvisPanel() {
+  if (!jarvisPanel || !jarvisCenterOrb || !jarvisVideo || !gesturesButton) return;
+  const generation = ++jarvisGeneration;
+  const session = { orbApi: null, stream: null, landmarker: null, loopId: 0, disposed: false };
+  jarvisSession = session;
+  jarvisPanel.hidden = false;
+  gesturesButton.disabled = true;
+  gesturesButton.setAttribute("aria-expanded", "true");
+  setJarvisStatus("Preparando el núcleo JARVIS del centro…");
+
+  try {
+    session.orbApi = await ensureJarvisCenterOrb();
+    if (generation !== jarvisGeneration) return;
+    setJarvisStatus("Solicitando acceso a la cámara…");
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error("Este navegador no permite acceso a la cámara.");
+
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" },
+      audio: false,
+    });
+    if (generation !== jarvisGeneration) {
+      stream.getTracks().forEach((track) => track.stop());
+      return;
+    }
+    session.stream = stream;
+    jarvisVideo.srcObject = stream;
+    await jarvisVideo.play();
+    if (generation !== jarvisGeneration) return;
+
+    setJarvisStatus("Cargando seguimiento de manos…");
+    const landmarker = await createJarvisHandLandmarker();
+    if (generation !== jarvisGeneration) {
+      landmarker.close();
+      return;
+    }
+    session.landmarker = landmarker;
+    const processor = createJarvisGestureProcessor(session.orbApi);
+    let lastVideoTime = -1;
+    const loop = () => {
+      if (session.disposed || generation !== jarvisGeneration) return;
+      session.loopId = requestAnimationFrame(loop);
+      if (jarvisVideo.readyState < 2 || jarvisVideo.currentTime === lastVideoTime) return;
+      lastVideoTime = jarvisVideo.currentTime;
+      try {
+        const result = landmarker.detectForVideo(jarvisVideo, performance.now());
+        drawJarvisOverlay(processor.update(result));
+      } catch (error) {
+        console.warn("No se pudo procesar un fotograma de gestos; se reintentará con el siguiente.", error);
+      }
+    };
+    session.loopId = requestAnimationFrame(loop);
+    gesturesButton.disabled = false;
+    setJarvisStatus("Gestos activos sin mostrar la cámara. Una mano gira; dos hacen zoom; toques rápidos de pinza alternan audio o investigación.");
+  } catch (error) {
+    console.error("No se pudo iniciar el panel de gestos:", error);
+    if (generation !== jarvisGeneration) return;
+    session.stream?.getTracks().forEach((track) => track.stop());
+    session.stream = null;
+    try { session.landmarker?.close(); } catch {}
+    session.landmarker = null;
+    gesturesButton.disabled = false;
+    setJarvisStatus(session.orbApi
+      ? "El núcleo del centro funciona con mouse, tacto o teclado, pero no se pudo activar la cámara o el modelo de manos."
+      : "No se pudo activar el modelo de manos; Jarvis sigue funcionando sin gestos.");
+  }
+}
+
+gesturesButton?.addEventListener("click", () => {
+  if (jarvisSession) closeJarvisPanel();
+  else void openJarvisPanel();
+});
+jarvisCloseButton?.addEventListener("click", closeJarvisPanel);
+document.addEventListener("keydown", (event) => {
+  const target = event.target;
+  if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
+  if (event.key.toLowerCase() === "g") {
+    if (jarvisSession) closeJarvisPanel();
+    else void openJarvisPanel();
+    return;
+  }
+  const orbApi = jarvisSession?.orbApi || jarvisCenterOrbApi;
+  if (!orbApi) return;
+  if (event.key === "r" || event.key === "R") orbApi.resetView();
+  else if (event.key === "+" || event.key === "=") orbApi.zoomBy(0.88);
+  else if (event.key === "-") orbApi.zoomBy(1.14);
+});
+
+void ensureJarvisCenterOrb();
+restoreConversation();
 void loadProfile();
 void loadMemory();
+void loadTemplates();
+void loadMetrics();

@@ -18,6 +18,7 @@ from .calculus import run_calculus
 from .graphing import render_plot, save_plot_png
 from .maxima_math import run_maxima
 from .memory import MEMORY_FILE, MemoryStore
+from .prompts import creator_answer, creator_instruction, is_creator_question
 from .search import SearchError, search_web
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -394,6 +395,9 @@ def run_agent(question: str, *, workspace: str | os.PathLike | None = None,
     """Ejecuta el agente local. No usa shell ni borra ni escribe proyecto."""
     if not question or not question.strip():
         raise ValueError("Pregunta vacía.")
+    if is_creator_question(question):
+        return {"answer": creator_answer(), "steps": [], "model": "jarvis",
+                "tool_calls": [], "memory": []}
     ws = Path(workspace or os.getenv("JARVIS_AGENT_WORKSPACE") or PROJECT_ROOT).resolve()
     if not ws.is_dir():
         raise ValueError("Workspace no válido.")
@@ -404,7 +408,7 @@ def run_agent(question: str, *, workspace: str | os.PathLike | None = None,
     timeout = float(os.getenv("JARVIS_OLLAMA_TIMEOUT", "240"))
     ollama = (ollama_url or os.getenv("OLLAMA_URL") or "http://127.0.0.1:11434").rstrip("/")
 
-    messages: list[dict] = [{"role": "system", "content": SYSTEM_PROMPT}]
+    messages: list[dict] = [{"role": "system", "content": SYSTEM_PROMPT + creator_instruction()}]
     recall_limit = max(1, min(int(os.getenv("JARVIS_MEMORY_RECALL", "3")), 10))
     try:
         memories = MemoryStore().recall(question.strip(), limit=recall_limit)

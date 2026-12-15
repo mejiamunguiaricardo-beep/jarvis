@@ -1,5 +1,6 @@
 """Prompts compartidos y utilidades de respuesta del servidor web."""
 
+import os
 import re
 
 BRIEF_SYSTEM_PROMPT = (
@@ -32,6 +33,51 @@ BRIEF_INSTRUCTION = (
     "«¿Cuándo se descubrió América?» → «12 de octubre de 1492.»; "
     "«¿Quién escribió Cien años de soledad?» → «Gabriel García Márquez.»"
 )
+
+def creator_name() -> str:
+    """Nombre del creador configurado en ``JARVIS_CREATOR`` (vacío si no existe)."""
+    return os.getenv("JARVIS_CREATOR", "").strip()
+
+
+def creator_instruction(brief: bool = False) -> str:
+    """Devuelve la instrucción de identidad para el system prompt, o ``""``."""
+    name = creator_name()
+    if not name:
+        return ""
+    if brief:
+        return (
+            f"\n\nFuiste creado por {name}. Si te preguntan quién te creó, "
+            f"responde únicamente «{name}»."
+        )
+    return (
+        f"\n\nIDENTIDAD: Fuiste creado por {name}. Si te preguntan quién te creó, "
+        f"quién te desarrolló o quién te hizo, responde con naturalidad y brevedad "
+        f"que fuiste creado por {name}. Si te presentas, puedes mencionarlo una vez; "
+        "no lo repitas si no viene al caso."
+    )
+
+
+_CREATOR_QUESTION_RE = re.compile(
+    r"\b(?:qui[eé]n|quien)\s+(?:te|lo|la)\s+(?:ha\s+)?(?:creado|cre[oó]|hecho|hizo|"
+    r"desarrollado|desarroll[oó]|programado|program[oó]|construido|construy[oó]|"
+    r"dise[nñ]ado|dise[nñ][oó])"
+    r"|\b(?:qui[eé]n\s+(?:es|fue)|cu[aá]l\s+es|c[oó]mo\s+se\s+llama)\s+tu\s+creador\b",
+    re.IGNORECASE,
+)
+
+
+def is_creator_question(text: str) -> bool:
+    """True si preguntan por el creador y hay un nombre configurado."""
+    return bool(creator_name() and _CREATOR_QUESTION_RE.search(text or ""))
+
+
+def creator_answer(brief: bool = False) -> str:
+    """Respuesta determinista de identidad (vacía si no hay creador configurado)."""
+    name = creator_name()
+    if not name:
+        return ""
+    return name if brief else f"Fui creado por {name}."
+
 
 _BULLET_RE = re.compile(r"^(?:[-*•]|\d+[.)])\s+")
 
