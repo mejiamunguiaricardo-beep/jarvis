@@ -36,6 +36,7 @@
 | **🤖 Jarvis Agente** | Agente local-first con herramientas seguras (`list_files`, `read_file`, `search_text`, `web_search`, `calculate`, `calculus`, `graph`, `maxima`, `search_memory`, `write_memory`). Sin shell, sin borrar, sin escritura en proyecto y sin leer secretos. |
 | **🎤 Voz** | En la CLI usa Piper/espeak-ng local; en la web usa Fish Audio si hay `FISH_API_KEY` y cae automáticamente a voz local si no está disponible. |
 | **👤 Perfil personal y de empresa** | Guardado en `.jarvis-profile.json` (0600) que se inyecta en el contexto del modelo. Incluye nombre, estudios, objetivos y, opcionalmente, empresa, sector, puesto y moneda. |
+| **✋ Gestos opcionales** | El botón **GESTOS** activa la cámara sin mostrar vista previa: el núcleo 3D azul gira con una pinza, hace zoom con dos y alterna audio/investigación con toques rápidos. Incluye un HUD que indica cuántas manos detecta. MediaPipe se carga desde CDN solo al activarlo. |
 
 ## ⚡ Rendimiento
 
@@ -43,7 +44,7 @@
 - **Modelos precargados**: al abrir la página se calienta el modelo rápido; al activar investigación, documento, agente o respuesta directa se calienta el modelo de investigación. Un latido cada 3 minutos mantiene caliente el modo activo mientras la pestaña está visible.
 - **Micrófono listo**: Whisper se precarga en segundo plano al arrancar el servidor, así la primera vez que hablas no paga la carga del modelo. La primera descarga del modelo `base` (~145 MB) ocurre una sola vez y queda en la caché local; puedes desactivarla con `JARVIS_WHISPER_PRELOAD=off`.
 - **Salud en paralelo**: `/api/health` consulta Ollama, SearXNG y Kokoro a la vez y cachea cada resultado 3 segundos; la interfaz carga sin esperar a los servicios que estén apagados.
-- **Animación eficiente**: el núcleo se dibuja a 30 fps y se pausa cuando la pestaña queda oculta o el sistema pide movimiento reducido.
+- **Animación eficiente**: el núcleo 2D se dibuja a 30 fps y se pausa cuando la pestaña queda oculta o el sistema pide movimiento reducido; el orbe 3D se detiene al ocultar la pestaña, respeta `prefers-reduced-motion` y sustituye al canvas 2D cuando WebGL está disponible.
 - **Sin fuentes externas**: la interfaz usa Space Grotesk si está instalada y las fuentes del sistema como respaldo; no hay peticiones a Google Fonts.
 - **Control de la respuesta**: mientras Jarvis piensa, el botón de enviar se convierte en **detener**; conserva lo que ya se escribió y no bloquea la siguiente pregunta.
 - **Lectura sin saltos**: si subes a leer mientras responde, el chat ya no te arrastra al final.
@@ -53,7 +54,7 @@
 
 ## 🔒 Ventajas frente a IA en la nube
 
-- **Sin internet obligatorio**: el chat (Ollama en localhost), el reconocimiento de voz, el cálculo exacto y la memoria/perfil en disco funcionan en tu máquina, **sin suscripción ni costo por mensaje**. La interfaz ya no descarga fuentes externas: usa las del sistema.
+- **Sin internet obligatorio**: el chat (Ollama en localhost), el reconocimiento de voz, el cálculo exacto y la memoria/perfil en disco funcionan en tu máquina, **sin suscripción ni costo por mensaje**. La interfaz ya no descarga fuentes externas: usa las del sistema. La única excepción es el modo **GESTOS**, que descarga MediaPipe desde CDN la primera vez que lo activas.
 - **Privacidad**: conversación, perfil y memoria no salen del equipo; sin telemetría de terceros en modo local.
 - **Respuestas ágiles**: el texto aparece en streaming y solo se redibuja el mensaje en curso; la animación se pausa con la pestaña oculta y los modelos se precargan al abrir o activar su modo.
 - **Exactitud verificable**: la calculadora y SymPy resuelven *antes* de llamar al modelo — ningún resultado matemático depende de que el LLM lo adivine.

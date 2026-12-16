@@ -228,6 +228,7 @@ function animateCore() {
   observer.observe(canvas);
   let frameId = 0;
   let lastPaint = 0;
+  let replacedByOrb = false;
   const frame = (time) => {
     frameId = 0;
     if (document.hidden) return;
@@ -239,7 +240,7 @@ function animateCore() {
     frameId = requestAnimationFrame(frame);
   };
   const start = () => {
-    if (reducedMotion || frameId || document.hidden) return;
+    if (reducedMotion || replacedByOrb || frameId || document.hidden) return;
     frameId = requestAnimationFrame(frame);
   };
   const stop = () => {
@@ -249,6 +250,11 @@ function animateCore() {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) stop();
     else start();
+  });
+  // El orbe 3D sustituye al canvas 2D: no tiene sentido seguir pintándolo.
+  window.addEventListener("jarvis:orb-ready", () => {
+    replacedByOrb = true;
+    stop();
   });
   start();
 }
@@ -1448,12 +1454,17 @@ clearMemoryButton?.addEventListener("click", async () => {
 
 /* --------------------------- JARVIS · Gestos --------------------------- */
 const gesturesButton = document.querySelector("#gestures");
+const jarvisStage = document.querySelector(".stage");
 const jarvisPanel = document.querySelector("#jarvis-panel");
 const jarvisCenterOrb = document.querySelector("#jarvis-center-orb");
 const jarvisVideo = document.querySelector("#jarvis-video");
 const jarvisOverlay = document.querySelector("#jarvis-overlay");
 const jarvisStatus = document.querySelector("#jarvis-status");
+const jarvisSignal = document.querySelector("#jarvis-signal");
+const jarvisSignalText = document.querySelector("#jarvis-signal-text");
+const jarvisHandCount = document.querySelector("#jarvis-hand-count");
 const jarvisCloseButton = document.querySelector("#jarvis-close");
+const jarvisResetButton = document.querySelector("#jarvis-reset");
 const JARVIS_BUNDLE_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/vision_bundle.mjs";
 const JARVIS_WASM_URL = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm";
 const JARVIS_MODEL_URL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
@@ -1464,6 +1475,28 @@ let jarvisCenterOrbPromise = null;
 
 function setJarvisStatus(message) {
   if (jarvisStatus) jarvisStatus.textContent = message;
+}
+
+function setJarvisSignalVisible(visible) {
+  if (!jarvisSignal) return;
+  jarvisSignal.hidden = !visible;
+  if (!visible) {
+    jarvisSignal.classList.remove("is-detecting", "is-pinching");
+    if (jarvisHandCount) jarvisHandCount.textContent = "0/2";
+    if (jarvisSignalText) jarvisSignalText.textContent = "Esperando manos…";
+  }
+}
+
+function updateJarvisSignal({ hands = 0, pinched = 0 } = {}) {
+  if (!jarvisSignal || jarvisSignal.hidden) return;
+  jarvisSignal.classList.toggle("is-detecting", hands > 0);
+  jarvisSignal.classList.toggle("is-pinching", pinched > 0);
+  if (jarvisHandCount) jarvisHandCount.textContent = `${Math.min(hands, 2)}/2`;
+  if (!jarvisSignalText) return;
+  if (pinched >= 2) jarvisSignalText.textContent = "2 MANOS · ZOOM";
+  else if (pinched === 1) jarvisSignalText.textContent = "1 MANO · GIRO";
+  else if (hands > 0) jarvisSignalText.textContent = hands > 1 ? "2 MANOS · HAZ UNA PINZA" : "MANO DETECTADA · HAZ UNA PINZA";
+  else jarvisSignalText.textContent = "ESPERANDO MANOS";
 }
 
 function clampNumber(value, minimum, maximum) {
@@ -1494,6 +1527,9 @@ async function createJarvisOrb(container) {
   scene.background = new THREE.Color(0x020617);
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
   const view = { radius: 5.4, theta: 0.65, phi: 1.28 };
+  const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let reducedMotion = motionQuery.matches;
+  let needsRender = true;
 
   function applyCamera() {
     const x = view.radius * Math.sin(view.phi) * Math.sin(view.theta);
@@ -1764,22 +1800,26 @@ async function createJarvisOrb(container) {
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);
     composer.setSize(width, height);
+    needsRender = true;
   }
 
   function rotateBy(deltaTheta, deltaPhi) {
     view.theta += deltaTheta;
     view.phi = clampNumber(view.phi + deltaPhi, 0.18, Math.PI - 0.18);
     applyCamera();
+    needsRender = true;
   }
   function zoomBy(factor) {
     view.radius = clampNumber(view.radius * factor, 2.8, 9);
     applyCamera();
+    needsRender = true;
   }
   function resetView() {
     view.radius = 5.4;
     view.theta = 0.65;
     view.phi = 1.28;
     applyCamera();
+    needsRender = true;
   }
 
   let dragging = false;
@@ -1821,29 +1861,38 @@ async function createJarvisOrb(container) {
   const startedAt = performance.now();
   let animationId = 0;
   let disposed = false;
-  function animate() {
-    if (disposed) return;
-    animationId = requestAnimationFrame(animate);
-    const t = (performance.now() - startedAt) / 1000;
-    orbGroup.rotation.y += 0.0035;
-    orbGroup.rotation.x += 0.0011;
-    outerShell.rotation.y += 0.0011;
-    outerShell.rotation.x = Math.sin(t * 0.07) * 0.04;
-    shell2.rotation.y -= 0.0007;
-    shell2.rotation.z = Math.sin(t * 0.1) * 0.02;
-    innerCore.rotation.y -= 0.005;
-    innerCore.rotation.z += 0.002;
-    orbitGroup.rotation.y += 0.004;
-    icoWire.rotation.x += 0.008;
-    icoWire.rotation.y += 0.011;
-    const surge = Math.pow(Math.max(0, Math.sin(t * 0.45)), 5);
+  let pulseEnergy = 0;
+
+  function pulse(amount = 0.7) {
+    pulseEnergy = Math.min(1.8, pulseEnergy + amount);
+    needsRender = true;
+  }
+
+  function draw(t) {
+    if (!reducedMotion) {
+      orbGroup.rotation.y += 0.0035;
+      orbGroup.rotation.x += 0.0011;
+      outerShell.rotation.y += 0.0011;
+      outerShell.rotation.x = Math.sin(t * 0.07) * 0.04;
+      shell2.rotation.y -= 0.0007;
+      shell2.rotation.z = Math.sin(t * 0.1) * 0.02;
+      innerCore.rotation.y -= 0.005;
+      innerCore.rotation.z += 0.002;
+      orbitGroup.rotation.y += 0.004;
+      icoWire.rotation.x += 0.008;
+      icoWire.rotation.y += 0.011;
+      dust.rotation.y += 0.00025;
+    }
+    pulseEnergy *= 0.94;
+    const pulse = reducedMotion ? 0 : pulseEnergy;
+    const surge = Math.pow(Math.max(0, Math.sin(t * 0.45)), 5) + pulse * 0.55;
     coreSphere.scale.setScalar(1 + surge * 0.35 + Math.sin(t * 4) * 0.03);
     coreMaterial.opacity = 0.16 + surge * 0.25;
     glowSphere.scale.setScalar(1 + surge * 0.5);
     glowMaterial.opacity = 0.04 + surge * 0.08;
     for (const sprite of textSprites) {
       const data = sprite.userData;
-      data.theta += data.speed;
+      if (!reducedMotion) data.theta += data.speed;
       sprite.position.set(data.radius * Math.sin(data.phi) * Math.cos(data.theta), data.radius * Math.cos(data.phi), data.radius * Math.sin(data.phi) * Math.sin(data.theta));
     }
     scanRing1.position.y = Math.sin(t * 0.35) * R1;
@@ -1854,11 +1903,29 @@ async function createJarvisOrb(container) {
     const chord2 = Math.sqrt(Math.max(0.01, R3 * R3 - scanRing2.position.y * scanRing2.position.y)) / R3;
     scanRing2.scale.set(chord2, chord2, 1);
     scanRing2.material.opacity = 0.1 + Math.abs(Math.sin(t * 0.5 + 1)) * 0.08;
-    dust.rotation.y += 0.00025;
-    bloom.strength = 1.22 + Math.sin(t * 0.7) * 0.18;
+    bloom.strength = 1.22 + Math.sin(t * 0.7) * 0.18 + pulse * 0.4;
     if (chromaticPass.uniforms && chromaticPass.uniforms.uTime) chromaticPass.uniforms.uTime.value = t;
     composer.render();
   }
+
+  function animate() {
+    if (disposed) return;
+    animationId = requestAnimationFrame(animate);
+    if (document.hidden) return;
+    if (reducedMotion) {
+      if (!needsRender) return;
+      needsRender = false;
+      draw(0);
+      return;
+    }
+    draw((performance.now() - startedAt) / 1000);
+  }
+
+  const onMotionChange = () => {
+    reducedMotion = motionQuery.matches;
+    needsRender = true;
+  };
+  if (typeof motionQuery.addEventListener === "function") motionQuery.addEventListener("change", onMotionChange);
 
   resize();
   animate();
@@ -1867,6 +1934,7 @@ async function createJarvisOrb(container) {
     rotateBy,
     zoomBy,
     resetView,
+    pulse,
     dispose() {
       disposed = true;
       cancelAnimationFrame(animationId);
@@ -1878,6 +1946,7 @@ async function createJarvisOrb(container) {
       container.removeEventListener("pointercancel", onPointerUp);
       container.removeEventListener("wheel", onWheel);
       container.removeEventListener("dblclick", resetView);
+      if (typeof motionQuery.removeEventListener === "function") motionQuery.removeEventListener("change", onMotionChange);
       scene.traverse((object) => {
         if (object.geometry) object.geometry.dispose();
         const materials = Array.isArray(object.material) ? object.material : (object.material ? [object.material] : []);
@@ -1901,6 +1970,7 @@ function ensureJarvisCenterOrb() {
       .then((api) => {
         jarvisCenterOrbApi = api;
         core.classList.add("jarvis-center-active");
+        window.dispatchEvent(new Event("jarvis:orb-ready"));
         return api;
       })
       .catch((error) => {
@@ -1931,15 +2001,20 @@ async function createJarvisHandLandmarker() {
   }
 }
 
-function createJarvisGestureProcessor(orbApi) {
+function createJarvisGestureProcessor(orbApi, onSignal) {
   const PINCH_ON = 0.32;
   const PINCH_OFF = 0.46;
+  const TAP_MIN_MS = 90;
+  const TAP_MAX_MS = 420;
+  const TAP_TRAVEL = 0.035;
   const states = new Map();
   let mode = "idle";
-  let candidate = null;
+  let gesture = null;
   let previousGrab = null;
   let previousDistance = null;
+  let previousAnchors = new Map();
   let cooldownUntil = 0;
+  let lastSignalAt = 0;
 
   return {
     update(result) {
@@ -1949,7 +2024,8 @@ function createJarvisGestureProcessor(orbApi) {
       const pinched = [];
 
       landmarks.forEach((landmarksForHand, index) => {
-        const label = handedness[index]?.[0]?.categoryName || `hand-${index}`;
+        let label = handedness[index]?.[0]?.categoryName || `hand-${index}`;
+        if (seen.has(label)) label = `${label}-${index}`;
         seen.add(label);
         const wrist = landmarksForHand[0];
         const thumbTip = landmarksForHand[4];
@@ -1964,15 +2040,21 @@ function createJarvisGestureProcessor(orbApi) {
           state = {
             pinching: false,
             grab: { x: 1 - (thumbTip.x + indexTip.x) / 2, y: (thumbTip.y + indexTip.y) / 2 },
+            anchor: { x: 1 - wrist.x, y: wrist.y },
           };
           states.set(label, state);
         }
+        const wasPinching = state.pinching;
         if (state.pinching && pinchRatio > PINCH_OFF) state.pinching = false;
         else if (!state.pinching && pinchRatio < PINCH_ON) state.pinching = true;
+        if (!wasPinching && state.pinching) orbApi?.pulse?.(0.45);
         const rawGrab = { x: 1 - (thumbTip.x + indexTip.x) / 2, y: (thumbTip.y + indexTip.y) / 2 };
         state.grab.x += (rawGrab.x - state.grab.x) * 0.45;
         state.grab.y += (rawGrab.y - state.grab.y) * 0.45;
-        if (state.pinching) pinched.push(state.grab);
+        const rawAnchor = { x: 1 - wrist.x, y: wrist.y };
+        state.anchor.x += (rawAnchor.x - state.anchor.x) * 0.45;
+        state.anchor.y += (rawAnchor.y - state.anchor.y) * 0.45;
+        if (state.pinching) pinched.push({ label, grab: state.grab, anchor: state.anchor });
       });
 
       for (const key of [...states.keys()]) {
@@ -1981,37 +2063,76 @@ function createJarvisGestureProcessor(orbApi) {
 
       const nextMode = pinched.length >= 2 ? "zoom" : pinched.length === 1 ? "spin" : "idle";
       const now = performance.now();
-      if (nextMode !== mode) {
-        if (mode !== "idle" && nextMode === "idle" && candidate && now - candidate.startedAt < 380 && !candidate.moved && now >= cooldownUntil) {
-          if (candidate.mode === "spin") {
+
+      if (mode === "idle" && nextMode !== "idle") {
+        gesture = { startedAt: now, moved: false, travel: 0, maxPinched: pinched.length };
+      } else if (gesture && nextMode !== "idle") {
+        gesture.maxPinched = Math.max(gesture.maxPinched, pinched.length);
+      }
+
+      if (mode !== "idle" && nextMode === "idle") {
+        const duration = gesture ? now - gesture.startedAt : 0;
+        const stillVisible = gesture ? landmarks.length >= gesture.maxPinched : false;
+        if (gesture && !gesture.moved && stillVisible && now >= cooldownUntil && duration >= TAP_MIN_MS && duration <= TAP_MAX_MS) {
+          if (gesture.maxPinched >= 2) {
+            if (toggleResearchMode()) {
+              orbApi?.pulse?.(1.2);
+              setJarvisStatus(`Investigación ${researchMode.checked ? "activada" : "desactivada"} con ambas manos.`);
+              cooldownUntil = now + 1100;
+            }
+          } else {
             toggleVoiceOutput();
+            orbApi?.pulse?.(1.2);
             setJarvisStatus(`Audio ${voiceEnabled ? "activado" : "desactivado"} con un toque de pinza.`);
-          } else if (candidate.mode === "zoom" && toggleResearchMode()) {
-            setJarvisStatus(`Investigación ${researchMode.checked ? "activada" : "desactivada"} con ambas manos.`);
+            cooldownUntil = now + 1100;
           }
-          cooldownUntil = now + 1100;
         }
-        candidate = nextMode === "idle" ? null : { mode: nextMode, startedAt: now, moved: false };
+        gesture = null;
+      }
+
+      if (mode !== nextMode) {
         previousGrab = null;
         previousDistance = null;
+        previousAnchors = new Map();
         mode = nextMode;
+      }
+
+      // El toque se mide con la muñeca, no con el punto de pinza: al cerrar
+      // los dedos ese punto se mueve y cancelaría un toque válido.
+      if (gesture) {
+        const present = new Set();
+        let travel = 0;
+        for (const hand of pinched) {
+          present.add(hand.label);
+          const previousAnchor = previousAnchors.get(hand.label);
+          if (previousAnchor) travel += distance2d(previousAnchor, hand.anchor);
+          previousAnchors.set(hand.label, { ...hand.anchor });
+        }
+        for (const key of [...previousAnchors.keys()]) {
+          if (!present.has(key)) previousAnchors.delete(key);
+        }
+        gesture.travel += travel;
+        if (gesture.travel > TAP_TRAVEL) gesture.moved = true;
       }
 
       if (mode === "spin" && pinched[0]) {
         if (previousGrab) {
-          const dx = pinched[0].x - previousGrab.x;
-          const dy = pinched[0].y - previousGrab.y;
-          if (candidate && Math.hypot(dx, dy) > 0.012) candidate.moved = true;
+          const dx = pinched[0].grab.x - previousGrab.x;
+          const dy = pinched[0].grab.y - previousGrab.y;
           orbApi?.rotateBy(dx * 3.2, dy * 3.2);
         }
-        previousGrab = { ...pinched[0] };
+        previousGrab = { ...pinched[0].grab };
       } else if (mode === "zoom" && pinched.length >= 2) {
-        const distance = distance2d(pinched[0], pinched[1]);
+        const distance = distance2d(pinched[0].grab, pinched[1].grab);
         if (previousDistance && distance > 1e-4) {
-          if (candidate && Math.abs(distance - previousDistance) > 0.004) candidate.moved = true;
           orbApi?.zoomBy(clampNumber(previousDistance / distance, 0.92, 1.09));
         }
         previousDistance = distance;
+      }
+
+      if (now - lastSignalAt > 120) {
+        lastSignalAt = now;
+        onSignal?.({ hands: landmarks.length, pinched: pinched.length, mode });
       }
       return landmarks;
     },
@@ -2061,29 +2182,49 @@ function closeJarvisPanel() {
     session.stream?.getTracks().forEach((track) => track.stop());
     // El núcleo del centro es compartido por la página: cerrar Gestos solo detiene cámara/modelo.
   }
-  if (jarvisVideo) jarvisVideo.srcObject = null;
+  if (jarvisVideo) {
+    jarvisVideo.pause();
+    jarvisVideo.srcObject = null;
+  }
   drawJarvisOverlay([]);
   if (jarvisPanel) jarvisPanel.hidden = true;
+  jarvisStage?.classList.remove("gestures-open");
+  setJarvisSignalVisible(false);
   if (gesturesButton) {
     gesturesButton.disabled = false;
     gesturesButton.setAttribute("aria-expanded", "false");
   }
   setJarvisStatus("Listo para activar la cámara.");
+  gesturesButton?.focus({ preventScroll: true });
 }
 
 async function openJarvisPanel() {
   if (!jarvisPanel || !jarvisCenterOrb || !jarvisVideo || !gesturesButton) return;
   const generation = ++jarvisGeneration;
-  const session = { orbApi: null, stream: null, landmarker: null, loopId: 0, disposed: false };
+  const session = { orbApi: null, stream: null, landmarker: null, loopId: 0, disposed: false, phase: "orb" };
   jarvisSession = session;
   jarvisPanel.hidden = false;
+  jarvisStage?.classList.add("gestures-open");
+  setJarvisSignalVisible(true);
+  updateJarvisSignal({ hands: 0, pinched: 0 });
+  if (jarvisSignalText) jarvisSignalText.textContent = "PREPARANDO CÁMARA OCULTA";
   gesturesButton.disabled = true;
   gesturesButton.setAttribute("aria-expanded", "true");
-  setJarvisStatus("Preparando el núcleo JARVIS del centro…");
+  setJarvisStatus("Preparando el núcleo…");
+  // En móviles bajos el panel puede quedar bajo el pliegue: lo acercamos.
+  requestAnimationFrame(() => {
+    if (!jarvisPanel || jarvisPanel.hidden) return;
+    const bounds = jarvisPanel.getBoundingClientRect();
+    if (bounds.bottom > window.innerHeight + 1) {
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      jarvisPanel.scrollIntoView({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" });
+    }
+  });
 
   try {
     session.orbApi = await ensureJarvisCenterOrb();
     if (generation !== jarvisGeneration) return;
+    session.phase = "camera";
     setJarvisStatus("Solicitando acceso a la cámara…");
     if (!navigator.mediaDevices?.getUserMedia) throw new Error("Este navegador no permite acceso a la cámara.");
 
@@ -2100,6 +2241,7 @@ async function openJarvisPanel() {
     await jarvisVideo.play();
     if (generation !== jarvisGeneration) return;
 
+    session.phase = "model";
     setJarvisStatus("Cargando seguimiento de manos…");
     const landmarker = await createJarvisHandLandmarker();
     if (generation !== jarvisGeneration) {
@@ -2107,12 +2249,17 @@ async function openJarvisPanel() {
       return;
     }
     session.landmarker = landmarker;
-    const processor = createJarvisGestureProcessor(session.orbApi);
+    const processor = createJarvisGestureProcessor(session.orbApi, updateJarvisSignal);
+    updateJarvisSignal({ hands: 0, pinched: 0 });
     let lastVideoTime = -1;
-    const loop = () => {
+    let lastDetectAt = 0;
+    const loop = (now) => {
       if (session.disposed || generation !== jarvisGeneration) return;
       session.loopId = requestAnimationFrame(loop);
-      if (jarvisVideo.readyState < 2 || jarvisVideo.currentTime === lastVideoTime) return;
+      if (document.hidden || jarvisVideo.readyState < 2 || jarvisVideo.currentTime === lastVideoTime) return;
+      // 30 fps bastan para gestos y reducen CPU/batería frente a 60 fps.
+      if (now - lastDetectAt < 33) return;
+      lastDetectAt = now;
       lastVideoTime = jarvisVideo.currentTime;
       try {
         const result = landmarker.detectForVideo(jarvisVideo, performance.now());
@@ -2122,8 +2269,9 @@ async function openJarvisPanel() {
       }
     };
     session.loopId = requestAnimationFrame(loop);
+    session.phase = "ready";
     gesturesButton.disabled = false;
-    setJarvisStatus("Gestos activos sin mostrar la cámara. Una mano gira; dos hacen zoom; toques rápidos de pinza alternan audio o investigación.");
+    setJarvisStatus("Gestos activos · cámara oculta.");
   } catch (error) {
     console.error("No se pudo iniciar el panel de gestos:", error);
     if (generation !== jarvisGeneration) return;
@@ -2131,10 +2279,18 @@ async function openJarvisPanel() {
     session.stream = null;
     try { session.landmarker?.close(); } catch {}
     session.landmarker = null;
+    if (jarvisVideo) jarvisVideo.srcObject = null;
+    setJarvisSignalVisible(false);
     gesturesButton.disabled = false;
-    setJarvisStatus(session.orbApi
-      ? "El núcleo del centro funciona con mouse, tacto o teclado, pero no se pudo activar la cámara o el modelo de manos."
-      : "No se pudo activar el modelo de manos; Jarvis sigue funcionando sin gestos.");
+    if (session.phase === "camera") {
+      setJarvisStatus("No se pudo acceder a la cámara. Revisa el permiso del navegador.");
+    } else if (session.phase === "model") {
+      setJarvisStatus("No se pudo cargar el modelo de manos. Revisa la conexión e inténtalo de nuevo.");
+    } else {
+      setJarvisStatus(session.orbApi
+        ? "Sin cámara o modelo de manos. El núcleo sigue con mouse, tacto o teclado."
+        : "No se pudo iniciar el panel de gestos; Jarvis sigue funcionando.");
+    }
   }
 }
 
@@ -2143,9 +2299,21 @@ gesturesButton?.addEventListener("click", () => {
   else void openJarvisPanel();
 });
 jarvisCloseButton?.addEventListener("click", closeJarvisPanel);
+jarvisResetButton?.addEventListener("click", () => {
+  const orbApi = jarvisSession?.orbApi || jarvisCenterOrbApi;
+  if (!orbApi) return;
+  orbApi.resetView();
+  orbApi.pulse?.(0.5);
+  setJarvisStatus("Vista del núcleo centrada.");
+});
 document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && jarvisSession) {
+    closeJarvisPanel();
+    return;
+  }
   const target = event.target;
   if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
+  if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
   if (event.key.toLowerCase() === "g") {
     if (jarvisSession) closeJarvisPanel();
     else void openJarvisPanel();

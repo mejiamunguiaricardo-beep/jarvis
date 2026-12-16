@@ -6,8 +6,8 @@
     <meta name="theme-color" content="#04070c" />
     <title>Jarvis MK 3 · Asistente administrativo local</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b141d'/%3E%3Ctext x='32' y='45' font-family='monospace' font-size='38' font-weight='700' fill='%2355d9f5' text-anchor='middle'%3EJ%3C/text%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="/src/style.css?v=24" />
-    <script src="/main.js?v=28" defer></script>
+    <link rel="stylesheet" href="/src/style.css?v=25" />
+    <script src="/main.js?v=29" defer></script>
   </head>
   <body>
     <div class="dashboard">
@@ -181,7 +181,10 @@
             <div class="jarvis-head">
               <strong>JARVIS · GESTOS</strong>
               <span id="jarvis-status" role="status" aria-live="polite">Listo para activar la cámara.</span>
-              <button id="jarvis-close" type="button" aria-label="Cerrar panel de gestos">×</button>
+              <div class="jarvis-actions">
+                <button id="jarvis-reset" type="button" aria-label="Centrar la vista del núcleo" title="Centrar vista (R)">⌖</button>
+                <button id="jarvis-close" type="button" aria-label="Cerrar panel de gestos">×</button>
+              </div>
             </div>
             <div class="jarvis-body">
               <div class="jarvis-camera" aria-hidden="true">
@@ -189,7 +192,12 @@
                 <canvas id="jarvis-overlay" width="640" height="480" aria-hidden="true"></canvas>
               </div>
             </div>
-            <p class="jarvis-help">La cámara trabaja sin mostrar vista previa. El núcleo JARVIS del centro responde a tus manos. Pinza con una mano y mueve para girar · pinza con ambas y separa/junta para zoom · toque rápido de pinza con una mano alterna el audio · toque rápido con ambas alterna investigación · <b>G</b> abre/cierra · <b>R</b> reinicia la vista.</p>
+            <div id="jarvis-signal" class="jarvis-signal" role="status" aria-live="off" hidden>
+              <span class="jarvis-signal-dot" aria-hidden="true"></span>
+              <span id="jarvis-signal-text">Esperando manos…</span>
+              <span id="jarvis-hand-count" class="jarvis-hand-count">0/2</span>
+            </div>
+            <p id="jarvis-help" class="jarvis-help">La cámara trabaja oculta. Pinza con una mano para girar; con ambas, separa o junta para zoom. Un toque de pinza alterna audio; con ambas, investigación. <b>G</b> abre/cierra · <b>R</b> centra la vista.</p>
           </section>
           <div class="stage-foot"><span>ASISTENTE ADMINISTRATIVO</span><span class="stage-foot-line"></span><span>PLANEAR · ANALIZAR · DOCUMENTAR</span></div>
         </section>
