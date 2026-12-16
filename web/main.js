@@ -1461,6 +1461,11 @@ const jarvisVideo = document.querySelector("#jarvis-video");
 const jarvisOverlay = document.querySelector("#jarvis-overlay");
 const jarvisCamera = document.querySelector(".jarvis-camera");
 const jarvisCameraToggle = document.querySelector("#jarvis-camera-toggle");
+const jarvisFace = document.querySelector("#jarvis-face");
+const jarvisFaceStatus = document.querySelector("#jarvis-face-status");
+const jarvisFaceEnroll = document.querySelector("#jarvis-face-enroll");
+const jarvisFaceToggle = document.querySelector("#jarvis-face-toggle");
+const jarvisFaceForget = document.querySelector("#jarvis-face-forget");
 const jarvisStatus = document.querySelector("#jarvis-status");
 const jarvisSignal = document.querySelector("#jarvis-signal");
 const jarvisSignalText = document.querySelector("#jarvis-signal-text");
@@ -1474,6 +1479,18 @@ let jarvisSession = null;
 let jarvisGeneration = 0;
 let jarvisCenterOrbApi = null;
 let jarvisCenterOrbPromise = null;
+const JARVIS_FACE_STORAGE_KEY = "jarvis.face.descriptor.v1";
+const JARVIS_FACE_MATCH_THRESHOLD = 0.5;
+const JARVIS_FACE_INTERVAL_MS = 650;
+let jarvisFaceApiPromise = null;
+let jarvisFaceSamples = loadStoredJarvisFace();
+let jarvisFaceActive = false;
+let jarvisFaceBusy = false;
+let jarvisFaceTimer = 0;
+let jarvisFaceGeneration = 0;
+let jarvisFaceDetection = null;
+let jarvisFaceLastMatchAt = 0;
+let jarvisFaceErrors = 0;
 
 function setJarvisStatus(message) {
   if (jarvisStatus) jarvisStatus.textContent = message;
@@ -1499,6 +1516,261 @@ function setJarvisCameraVisible(visible, { announce = true } = {}) {
   }
   if (announce && jarvisSession?.phase === "ready") {
     setJarvisStatus(isVisible ? "Vista de gestos activada · cámara visible." : "Gestos activos · cámara oculta.");
+  }
+}
+
+function setJarvisFaceStatus(message) {
+  if (!jarvisFaceStatus || jarvisFaceStatus.textContent === message) return;
+  jarvisFaceStatus.textContent = message;
+}
+
+function loadStoredJarvisFace() {
+  try {
+    const raw = localStorage.getItem(JARVIS_FACE_STORAGE_KEY);
+    if (!raw) return [];
+    const values = JSON.parse(raw);
+    if (!Array.isArray(values) || !values.length) return [];
+    // Formato actual: varias muestras de 128 valores. También acepta el formato antiguo de un solo vector.
+    const rows = Array.isArray(values[0]) ? values : [values];
+    return rows
+      .filter((row) => Array.isArray(row) && row.length >= 64)
+      .map((row) => Float32Array.from(row));
+  } catch {
+    return [];
+  }
+}
+
+function saveStoredJarvisFace(samples) {
+  try {
+    localStorage.setItem(JARVIS_FACE_STORAGE_KEY, JSON.stringify(samples.map((sample) => Array.from(sample))));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function updateJarvisFaceUi() {
+  const ready = Boolean(jarvisSession && jarvisSession.phase === "ready" && jarvisVideo?.readyState >= 2);
+  const hasFace = jarvisFaceSamples.length > 0;
+  if (jarvisFaceEnroll) {
+    jarvisFaceEnroll.disabled = !ready || jarvisFaceBusy;
+    jarvisFaceEnroll.textContent = hasFace ? "REGISTRAR DE NUEVO" : "REGISTRAR";
+  }
+  if (jarvisFaceToggle) {
+    jarvisFaceToggle.disabled = !ready || !hasFace || jarvisFaceBusy;
+    jarvisFaceToggle.setAttribute("aria-pressed", String(jarvisFaceActive));
+    jarvisFaceToggle.textContent = jarvisFaceActive ? "DETENER" : "RECONOCER";
+  }
+  if (jarvisFaceForget) jarvisFaceForget.hidden = !hasFace;
+}
+
+async function loadJarvisFaceApi() {
+  if (!jarvisFaceApiPromise) {
+    jarvisFaceApiPromise = (async () => {
+      if (!window.faceapi) {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "/vendor/face-api/face-api.js";
+          script.async = true;
+          script.onload = resolve;
+          script.onerror = () => reject(new Error("No se pudo cargar el reconocimiento facial."));
+          document.head.appendChild(script);
+        });
+      }
+      const api = window.faceapi;
+      if (!api) throw new Error("El reconocimiento facial no está disponible.");
+      await Promise.all([
+        api.nets.tinyFaceDetector.isLoaded ? null : api.nets.tinyFaceDetector.loadFromUri("/vendor/face-api/models"),
+        api.nets.faceLandmark68Net.isLoaded ? null : api.nets.faceLandmark68Net.loadFromUri("/vendor/face-api/models"),
+        api.nets.faceRecognitionNet.isLoaded ? null : api.nets.faceRecognitionNet.loadFromUri("/vendor/face-api/models"),
+      ]);
+      return api;
+    })().catch((error) => {
+      jarvisFaceApiPromise = null;
+      throw error;
+    });
+  }
+  return jarvisFaceApiPromise;
+}
+
+async function detectJarvisFace({ inputSize = 224, descriptor = false } = {}) {
+  const api = await loadJarvisFaceApi();
+  if (!jarvisVideo || jarvisVideo.readyState < 2) return null;
+  const options = new api.TinyFaceDetectorOptions({ inputSize, scoreThreshold: 0.45 });
+  let task = api.detectSingleFace(jarvisVideo, options);
+  if (descriptor) task = task.withFaceLandmarks().withFaceDescriptor();
+  return task;
+}
+
+function jarvisFaceDistance(a, b) {
+  if (!a || !b || a.length !== b.length) return Infinity;
+  let sum = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    const diff = a[i] - b[i];
+    sum += diff * diff;
+  }
+  return Math.sqrt(sum);
+}
+
+function matchJarvisFace(descriptor) {
+  if (!descriptor || !jarvisFaceSamples.length) return Infinity;
+  let best = Infinity;
+  for (const sample of jarvisFaceSamples) {
+    best = Math.min(best, jarvisFaceDistance(descriptor, sample));
+  }
+  return best;
+}
+
+function applyJarvisFaceResult(result) {
+  if (!result) {
+    jarvisFaceDetection = null;
+    setJarvisFaceStatus(jarvisFaceSamples.length ? "Sin rostro a la vista." : "Sin rostro · registra el tuyo.");
+    return;
+  }
+  const videoWidth = jarvisVideo?.videoWidth || 1;
+  const videoHeight = jarvisVideo?.videoHeight || 1;
+  const box = result.detection?.box;
+  const recognized = Boolean(
+    jarvisFaceSamples.length &&
+    result.descriptor &&
+    matchJarvisFace(result.descriptor) < JARVIS_FACE_MATCH_THRESHOLD
+  );
+  jarvisFaceDetection = box
+    ? {
+        x: box.x / videoWidth,
+        y: box.y / videoHeight,
+        w: box.width / videoWidth,
+        h: box.height / videoHeight,
+        recognized,
+        at: performance.now(),
+      }
+    : null;
+  if (recognized) {
+    setJarvisFaceStatus("CARA RECONOCIDA · ERES TÚ");
+    const now = performance.now();
+    if (now - jarvisFaceLastMatchAt > 10000) {
+      jarvisFaceLastMatchAt = now;
+      jarvisSession?.orbApi?.pulse?.(0.7);
+    }
+  } else if (jarvisFaceSamples.length) {
+    setJarvisFaceStatus("CARA DISTINTA A LA REGISTRADA");
+  } else {
+    setJarvisFaceStatus("CARA DETECTADA · REGISTRA LA TUYA");
+  }
+}
+
+function stopJarvisFaceRecognition({ silent = false } = {}) {
+  jarvisFaceGeneration += 1;
+  jarvisFaceActive = false;
+  jarvisFaceBusy = false;
+  jarvisFaceDetection = null;
+  if (jarvisFaceTimer) {
+    clearTimeout(jarvisFaceTimer);
+    jarvisFaceTimer = 0;
+  }
+  updateJarvisFaceUi();
+  if (!silent && jarvisSession?.phase === "ready") {
+    setJarvisFaceStatus(jarvisFaceSamples.length ? "Rostro registrado · en pausa." : "Sin registrar.");
+  }
+}
+
+function startJarvisFaceRecognition() {
+  if (!jarvisSession || jarvisSession.phase !== "ready" || !jarvisFaceSamples.length || jarvisFaceActive) return;
+  jarvisFaceActive = true;
+  jarvisFaceErrors = 0;
+  const generation = ++jarvisFaceGeneration;
+  setJarvisFaceStatus("Buscando tu rostro…");
+  updateJarvisFaceUi();
+  const tick = async () => {
+    jarvisFaceTimer = 0;
+    if (!jarvisFaceActive || generation !== jarvisFaceGeneration || !jarvisSession || jarvisSession.phase !== "ready") return;
+    if (!document.hidden && jarvisVideo?.readyState >= 2) {
+      jarvisFaceBusy = true;
+      try {
+        const result = await detectJarvisFace({ inputSize: 224, descriptor: true });
+        jarvisFaceErrors = 0;
+        if (generation === jarvisFaceGeneration) applyJarvisFaceResult(result);
+      } catch (error) {
+        console.warn("No se pudo analizar el rostro:", error);
+        jarvisFaceErrors += 1;
+        if (generation === jarvisFaceGeneration) {
+          if (jarvisFaceErrors >= 3) {
+            stopJarvisFaceRecognition({ silent: true });
+            setJarvisFaceStatus("No se pudo analizar el rostro. Vuelve a intentarlo.");
+          } else {
+            setJarvisFaceStatus("No se pudo analizar el rostro.");
+          }
+        }
+      } finally {
+        jarvisFaceBusy = false;
+        updateJarvisFaceUi();
+      }
+    }
+    if (jarvisFaceActive && generation === jarvisFaceGeneration) {
+      jarvisFaceTimer = setTimeout(tick, JARVIS_FACE_INTERVAL_MS);
+    }
+  };
+  jarvisFaceTimer = setTimeout(tick, 120);
+}
+
+async function enrollJarvisFace() {
+  if (!jarvisSession || jarvisSession.phase !== "ready" || jarvisFaceBusy) return;
+  stopJarvisFaceRecognition({ silent: true });
+  jarvisFaceBusy = true;
+  const generation = ++jarvisFaceGeneration;
+  updateJarvisFaceUi();
+  setJarvisFaceStatus("Cargando modelo facial…");
+  try {
+    const api = await loadJarvisFaceApi();
+    if (generation !== jarvisFaceGeneration || !jarvisSession) return;
+    // La primera inferencia compila los shaders de la red y puede tardar:
+    // se hace aparte para que no consuma el tiempo de captura.
+    setJarvisFaceStatus("Calibrando el detector de rostros…");
+    try {
+      const warmupOptions = new api.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.45 });
+      await api.detectSingleFace(jarvisVideo, warmupOptions).withFaceLandmarks().withFaceDescriptor();
+    } catch (error) {
+      console.warn("No se pudo calibrar el detector de rostros:", error);
+    }
+    if (generation !== jarvisFaceGeneration || !jarvisSession) return;
+    const samples = [];
+    let misses = 0;
+    const startedAt = performance.now();
+    setJarvisFaceStatus("Mira a la cámara · mantén la cara centrada");
+    while (samples.length < 8 && performance.now() - startedAt < 30000) {
+      if (generation !== jarvisFaceGeneration || !jarvisSession || jarvisSession.phase !== "ready") return;
+      const options = new api.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.45 });
+      try {
+        const result = await api.detectSingleFace(jarvisVideo, options).withFaceLandmarks().withFaceDescriptor();
+        if (result?.descriptor) {
+          samples.push(result.descriptor);
+          misses = 0;
+          setJarvisFaceStatus(`Capturando rostro… ${samples.length}/8`);
+        } else {
+          misses += 1;
+          if (misses >= 3) setJarvisFaceStatus("No veo tu cara · acércate y busca luz");
+        }
+      } catch (error) {
+        console.warn("Fallo al capturar el rostro:", error);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    if (generation !== jarvisFaceGeneration) return;
+    if (samples.length < 4) throw new Error("No se pudo capturar tu cara con claridad. Busca más luz y vuelve a intentarlo.");
+    jarvisFaceSamples = samples.map((sample) => Float32Array.from(sample));
+    const saved = saveStoredJarvisFace(jarvisFaceSamples);
+    setJarvisFaceStatus(saved ? "Rostro registrado · local." : "Rostro registrado en memoria.");
+    jarvisSession?.orbApi?.pulse?.(0.7);
+  } catch (error) {
+    console.warn("No se pudo registrar el rostro:", error);
+    if (generation === jarvisFaceGeneration) {
+      setJarvisFaceStatus(error.message || "No se pudo registrar el rostro.");
+    }
+  } finally {
+    if (generation === jarvisFaceGeneration) {
+      jarvisFaceBusy = false;
+      updateJarvisFaceUi();
+    }
   }
 }
 
@@ -2218,6 +2490,31 @@ function drawJarvisOverlay(landmarks) {
     });
     ctx.restore();
   }
+
+  const face = jarvisFaceDetection;
+  if (face && performance.now() - face.at < 2200) {
+    const x = (1 - face.x - face.w) * width;
+    const y = face.y * height;
+    const w = face.w * width;
+    const h = face.h * height;
+    const color = face.recognized ? "#4ade80" : "#facc15";
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.4;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 10;
+    ctx.strokeRect(x, y, w, h);
+    ctx.shadowBlur = 0;
+    const label = face.recognized ? "TÚ" : "CARA";
+    ctx.font = "600 16px monospace";
+    const labelWidth = ctx.measureText(label).width + 12;
+    const labelY = Math.max(0, y - 22);
+    ctx.fillStyle = face.recognized ? "rgba(20, 83, 45, 0.88)" : "rgba(69, 26, 3, 0.88)";
+    ctx.fillRect(x, labelY, labelWidth, 22);
+    ctx.fillStyle = face.recognized ? "#bbf7d0" : "#fde68a";
+    ctx.fillText(label, x + 6, labelY + 16);
+    ctx.restore();
+  }
 }
 
 function closeJarvisPanel() {
@@ -2235,8 +2532,10 @@ function closeJarvisPanel() {
     jarvisVideo.pause();
     jarvisVideo.srcObject = null;
   }
+  stopJarvisFaceRecognition({ silent: true });
   drawJarvisOverlay([]);
   if (jarvisPanel) jarvisPanel.hidden = true;
+  if (jarvisFace) jarvisFace.hidden = true;
   jarvisStage?.classList.remove("gestures-open");
   setJarvisCameraVisible(false, { announce: false });
   setJarvisSignalVisible(false);
@@ -2257,6 +2556,9 @@ async function openJarvisPanel() {
   jarvisStage?.classList.add("gestures-open");
   setJarvisCameraVisible(false, { announce: false });
   setJarvisSignalVisible(true);
+  if (jarvisFace) jarvisFace.hidden = false;
+  setJarvisFaceStatus(jarvisFaceSamples.length ? "Rostro registrado." : "Sin registrar.");
+  updateJarvisFaceUi();
   updateJarvisSignal({ hands: 0, pinched: 0 });
   if (jarvisSignalText) jarvisSignalText.textContent = "PREPARANDO CÁMARA OCULTA";
   gesturesButton.disabled = true;
@@ -2324,6 +2626,8 @@ async function openJarvisPanel() {
     session.phase = "ready";
     gesturesButton.disabled = false;
     setJarvisStatus("Gestos activos · cámara oculta.");
+    setJarvisFaceStatus(jarvisFaceSamples.length ? "Rostro registrado · listo." : "Sin registrar.");
+    updateJarvisFaceUi();
   } catch (error) {
     console.error("No se pudo iniciar el panel de gestos:", error);
     if (generation !== jarvisGeneration) return;
@@ -2332,8 +2636,10 @@ async function openJarvisPanel() {
     try { session.landmarker?.close(); } catch {}
     session.landmarker = null;
     if (jarvisVideo) jarvisVideo.srcObject = null;
+    stopJarvisFaceRecognition({ silent: true });
     setJarvisCameraVisible(false, { announce: false });
     setJarvisSignalVisible(false);
+    if (jarvisFace) jarvisFace.hidden = true;
     gesturesButton.disabled = false;
     if (session.phase === "camera") {
       setJarvisStatus("No se pudo acceder a la cámara. Revisa el permiso del navegador.");
@@ -2354,6 +2660,22 @@ gesturesButton?.addEventListener("click", () => {
 jarvisCloseButton?.addEventListener("click", closeJarvisPanel);
 jarvisCameraToggle?.addEventListener("click", () => {
   setJarvisCameraVisible(!jarvisCamera?.classList.contains("is-visible"));
+});
+jarvisFaceEnroll?.addEventListener("click", () => {
+  void enrollJarvisFace();
+});
+jarvisFaceToggle?.addEventListener("click", () => {
+  if (jarvisFaceActive) stopJarvisFaceRecognition();
+  else startJarvisFaceRecognition();
+});
+jarvisFaceForget?.addEventListener("click", () => {
+  jarvisFaceSamples = [];
+  try {
+    localStorage.removeItem(JARVIS_FACE_STORAGE_KEY);
+  } catch {}
+  stopJarvisFaceRecognition({ silent: true });
+  setJarvisFaceStatus("Rostro olvidado de este navegador.");
+  updateJarvisFaceUi();
 });
 jarvisResetButton?.addEventListener("click", () => {
   const orbApi = jarvisSession?.orbApi || jarvisCenterOrbApi;

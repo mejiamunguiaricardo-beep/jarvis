@@ -6,7 +6,7 @@
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
 [![Ollama](https://img.shields.io/badge/Ollama-Local%20LLM-green.svg)](https://ollama.com)
 [![Web UI](https://img.shields.io/badge/Web%20UI-%20http%3A%2F%2F127.0.0.1%3A8014-orange.svg)](http://127.0.0.1:8014)
-[![Tests](https://img.shields.io/badge/tests-121%20OK-brightgreen.svg)](https://github.com/mejiamunguiaricardo-beep/jarvis)
+[![Tests](https://img.shields.io/badge/tests-124%20OK-brightgreen.svg)](https://github.com/mejiamunguiaricardo-beep/jarvis)
 [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-ff69b4.svg)](https://docs.astral.sh/ruff/)
 [![Security: No secrets](https://img.shields.io/badge/no%20secrets-%20local--first-brightgreen.svg)](https://github.com/mejiamunguiaricardo-beep/jarvis)
 
@@ -37,6 +37,7 @@
 | **🎤 Voz** | En la CLI usa Piper/espeak-ng local; en la web usa Fish Audio si hay `FISH_API_KEY` y cae automáticamente a voz local si no está disponible. |
 | **👤 Perfil personal y de empresa** | Guardado en `.jarvis-profile.json` (0600) que se inyecta en el contexto del modelo. Incluye nombre, estudios, objetivos y, opcionalmente, empresa, sector, puesto y moneda. |
 | **✋ Gestos opcionales** | El botón **GESTOS** activa la cámara oculta por defecto; con **V** o el botón ◉ aparece una vista flotante con el esqueleto de tus manos. El núcleo 3D azul gira con una pinza, hace zoom con dos y alterna audio/investigación con toques rápidos. Incluye un HUD que indica cuántas manos detecta. MediaPipe se carga desde CDN solo al activarlo. |
+| **🙂 Reconocimiento facial local** | En el panel de gestos, **REGISTRAR** captura tu cara (hasta ocho muestras) y **RECONOCER** comprueba si eres tú, con una caja sobre el rostro en la vista flotante. Todo ocurre en el navegador con [face-api.js](https://github.com/vladmandic/face-api) vendorizado; el descriptor se guarda solo en `localStorage` y **OLVIDAR** lo borra. |
 
 ## ⚡ Rendimiento
 
@@ -55,7 +56,7 @@
 ## 🔒 Ventajas frente a IA en la nube
 
 - **Sin internet obligatorio**: el chat (Ollama en localhost), el reconocimiento de voz, el cálculo exacto y la memoria/perfil en disco funcionan en tu máquina, **sin suscripción ni costo por mensaje**. La interfaz ya no descarga fuentes externas: usa las del sistema. La única excepción es el modo **GESTOS**, que descarga MediaPipe desde CDN la primera vez que lo activas.
-- **Privacidad**: conversación, perfil y memoria no salen del equipo; sin telemetría de terceros en modo local.
+- **Privacidad**: conversación, perfil y memoria no salen del equipo; sin telemetría de terceros en modo local. El reconocimiento facial corre íntegro en el navegador con modelos locales y solo guarda un descriptor numérico en `localStorage` (nunca la imagen).
 - **Respuestas ágiles**: el texto aparece en streaming y solo se redibuja el mensaje en curso; la animación se pausa con la pestaña oculta y los modelos se precargan al abrir o activar su modo.
 - **Exactitud verificable**: la calculadora y SymPy resuelven *antes* de llamar al modelo — ningún resultado matemático depende de que el LLM lo adivine.
 - **Matices honestos**: la voz Fish Audio (si la activas) sí usa internet y créditos — con Piper/Kokoro/espeak es local; la investigación consulta motores externos vía SearXNG local (Tavily/Brave son respaldo cloud opcional); la primera descarga de modelos requiere internet una sola vez (el PDF con Tectonic también descarga paquetes LaTeX la primera vez y luego usa su caché local).

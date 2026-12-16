@@ -2113,6 +2113,61 @@ body {
   color: #7dd3fc;
   letter-spacing: 0.08em;
 }
+.jarvis-face {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  margin-top: 7px;
+  padding: 6px 9px;
+  border: 1px solid rgba(56, 189, 248, 0.16);
+  border-radius: 9px;
+  background: rgba(2, 6, 23, 0.45);
+}
+.jarvis-face[hidden] { display: none; }
+.jarvis-face-label {
+  color: #7dd3fc;
+  font: 700 9px var(--font-mono);
+  letter-spacing: 0.14em;
+}
+.jarvis-face-status {
+  flex: 1 1 140px;
+  color: #9db8c8;
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+.jarvis-face-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.jarvis-face-actions button {
+  min-height: 24px;
+  padding: 3px 8px;
+  border: 1px solid rgba(56, 189, 248, 0.32);
+  border-radius: 7px;
+  background: rgba(56, 189, 248, 0.08);
+  color: #bae6fd;
+  font: 700 8.5px var(--font-mono);
+  letter-spacing: 0.08em;
+  cursor: pointer;
+}
+.jarvis-face-actions button:hover:not(:disabled),
+.jarvis-face-actions button:focus-visible {
+  border-color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.18);
+  outline: none;
+}
+.jarvis-face-actions button[aria-pressed="true"] {
+  border-color: #4ade80;
+  background: rgba(74, 222, 128, 0.14);
+  color: #bbf7d0;
+  box-shadow: 0 0 10px rgba(74, 222, 128, 0.25);
+}
+.jarvis-face-actions button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
 .jarvis-camera-tag { display: none; }
 .jarvis-center-orb {
   position: absolute;

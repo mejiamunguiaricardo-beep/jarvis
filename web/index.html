@@ -6,8 +6,8 @@
     <meta name="theme-color" content="#04070c" />
     <title>Jarvis MK 3 · Asistente administrativo local</title>
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b141d'/%3E%3Ctext x='32' y='45' font-family='monospace' font-size='38' font-weight='700' fill='%2355d9f5' text-anchor='middle'%3EJ%3C/text%3E%3C/svg%3E" />
-    <link rel="stylesheet" href="/src/style.css?v=26" />
-    <script src="/main.js?v=30" defer></script>
+    <link rel="stylesheet" href="/src/style.css?v=27" />
+    <script src="/main.js?v=31" defer></script>
   </head>
   <body>
     <div class="dashboard">
@@ -192,7 +192,16 @@
               <span id="jarvis-signal-text">Esperando manos…</span>
               <span id="jarvis-hand-count" class="jarvis-hand-count">0/2</span>
             </div>
-            <p id="jarvis-help" class="jarvis-help">La cámara trabaja oculta; pulsa <b>V</b> o ◉ para verte con el esqueleto de tus manos. Pinza con una mano para girar; con ambas, separa o junta para zoom. Un toque de pinza alterna audio; con ambas, investigación. <b>G</b> abre/cierra · <b>R</b> centra la vista.</p>
+            <div id="jarvis-face" class="jarvis-face" hidden>
+              <span class="jarvis-face-label">ROSTRO</span>
+              <span id="jarvis-face-status" class="jarvis-face-status" role="status" aria-live="polite">Sin registrar</span>
+              <div class="jarvis-face-actions">
+                <button id="jarvis-face-enroll" type="button">REGISTRAR</button>
+                <button id="jarvis-face-toggle" type="button" aria-pressed="false" disabled>RECONOCER</button>
+                <button id="jarvis-face-forget" type="button" hidden>OLVIDAR</button>
+              </div>
+            </div>
+            <p id="jarvis-help" class="jarvis-help">Cámara oculta · pulsa <b>V</b> o ◉ para verte con el esqueleto. Una pinza gira; dos hacen zoom. Toque de pinza: audio; con ambas: investigación. <b>G</b> abre/cierra · <b>R</b> centra.</p>
           </section>
           <div class="stage-foot"><span>ASISTENTE ADMINISTRATIVO</span><span class="stage-foot-line"></span><span>PLANEAR · ANALIZAR · DOCUMENTAR</span></div>
         </section>
