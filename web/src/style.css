@@ -2072,6 +2072,12 @@ body {
   background: rgba(56, 189, 248, 0.16);
   outline: none;
 }
+.jarvis-head button[aria-pressed="true"] {
+  border-color: #7dd3fc;
+  background: rgba(56, 189, 248, 0.24);
+  color: #e0f2fe;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.38);
+}
 .jarvis-signal {
   display: flex;
   align-items: center;
@@ -2107,11 +2113,7 @@ body {
   color: #7dd3fc;
   letter-spacing: 0.08em;
 }
-.jarvis-body {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 10px;
-}
+.jarvis-camera-tag { display: none; }
 .jarvis-center-orb {
   position: absolute;
   inset: 0;
@@ -2166,6 +2168,45 @@ body {
   object-fit: cover;
 }
 .jarvis-camera video { transform: scaleX(-1); }
+/* Vista flotante opcional: cámara + esqueleto de las manos. */
+.jarvis-camera.is-visible {
+  left: auto;
+  right: 18px;
+  bottom: 18px;
+  width: min(300px, 34vw);
+  height: auto;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  clip-path: none;
+  opacity: 1;
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  border-radius: 14px;
+  background: #020617;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65), 0 0 22px rgba(56, 189, 248, 0.24);
+  z-index: 60;
+}
+.jarvis-camera.is-visible .jarvis-camera-tag {
+  display: block;
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  padding: 3px 6px;
+  border-radius: 5px;
+  background: rgba(2, 6, 23, 0.7);
+  color: #7dd3fc;
+  font: 8px var(--font-mono);
+  letter-spacing: 0.14em;
+}
+@media (max-width: 700px) {
+  .jarvis-camera.is-visible {
+    /* En móvil el panel ocupa la parte baja: la vista va arriba a la derecha. */
+    top: 62px;
+    right: 10px;
+    bottom: auto;
+    width: min(42vw, 180px);
+  }
+}
 .jarvis-help {
   margin: 10px 2px 0;
   color: #9db8c8;
@@ -2188,7 +2229,6 @@ body {
 .stage.gestures-open .jarvis-help { margin-top: 6px; font-size: 11px; line-height: 1.35; }
 @media (max-width: 700px) {
   .jarvis-panel { width: 100%; margin-top: 12px; }
-  .jarvis-body { grid-template-columns: 1fr; }
   .jarvis-head { grid-template-columns: 1fr auto; row-gap: 4px; }
   .jarvis-head strong { grid-column: 1; grid-row: 1; }
   .jarvis-head span { grid-column: 1 / -1; grid-row: 2; }

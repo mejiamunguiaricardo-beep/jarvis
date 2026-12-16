@@ -1459,6 +1459,8 @@ const jarvisPanel = document.querySelector("#jarvis-panel");
 const jarvisCenterOrb = document.querySelector("#jarvis-center-orb");
 const jarvisVideo = document.querySelector("#jarvis-video");
 const jarvisOverlay = document.querySelector("#jarvis-overlay");
+const jarvisCamera = document.querySelector(".jarvis-camera");
+const jarvisCameraToggle = document.querySelector("#jarvis-camera-toggle");
 const jarvisStatus = document.querySelector("#jarvis-status");
 const jarvisSignal = document.querySelector("#jarvis-signal");
 const jarvisSignalText = document.querySelector("#jarvis-signal-text");
@@ -1484,6 +1486,19 @@ function setJarvisSignalVisible(visible) {
     jarvisSignal.classList.remove("is-detecting", "is-pinching");
     if (jarvisHandCount) jarvisHandCount.textContent = "0/2";
     if (jarvisSignalText) jarvisSignalText.textContent = "Esperando manos…";
+  }
+}
+
+function setJarvisCameraVisible(visible, { announce = true } = {}) {
+  const isVisible = Boolean(visible);
+  jarvisCamera?.classList.toggle("is-visible", isVisible);
+  if (jarvisCameraToggle) {
+    jarvisCameraToggle.setAttribute("aria-pressed", String(isVisible));
+    jarvisCameraToggle.setAttribute("aria-label", isVisible ? "Ocultar vista de la cámara" : "Mostrar vista de la cámara");
+    jarvisCameraToggle.title = isVisible ? "Ocultar vista de cámara (V)" : "Mostrar vista de cámara (V)";
+  }
+  if (announce && jarvisSession?.phase === "ready") {
+    setJarvisStatus(isVisible ? "Vista de gestos activada · cámara visible." : "Gestos activos · cámara oculta.");
   }
 }
 
@@ -2139,35 +2154,69 @@ function createJarvisGestureProcessor(orbApi, onSignal) {
   };
 }
 
+const JARVIS_HAND_CONNECTIONS = [
+  [0, 1], [1, 2], [2, 3], [3, 4],
+  [0, 5], [5, 6], [6, 7], [7, 8],
+  [5, 9], [9, 10], [10, 11], [11, 12],
+  [9, 13], [13, 14], [14, 15], [15, 16],
+  [13, 17], [17, 18], [18, 19], [19, 20],
+  [0, 17],
+];
+
+function syncJarvisCameraGeometry() {
+  if (!jarvisVideo || !jarvisOverlay) return;
+  if (!jarvisVideo.videoWidth || !jarvisVideo.videoHeight) return;
+  if (jarvisOverlay.width === jarvisVideo.videoWidth && jarvisOverlay.height === jarvisVideo.videoHeight) return;
+  jarvisOverlay.width = jarvisVideo.videoWidth;
+  jarvisOverlay.height = jarvisVideo.videoHeight;
+  if (jarvisCamera) jarvisCamera.style.aspectRatio = `${jarvisVideo.videoWidth} / ${jarvisVideo.videoHeight}`;
+}
+
 function drawJarvisOverlay(landmarks) {
   if (!jarvisOverlay) return;
   const ctx = jarvisOverlay.getContext("2d");
   if (!ctx) return;
-  ctx.clearRect(0, 0, jarvisOverlay.width, jarvisOverlay.height);
+  const { width, height } = jarvisOverlay;
+  ctx.clearRect(0, 0, width, height);
   for (const hand of landmarks || []) {
-    const thumbTip = hand[4];
-    const indexTip = hand[8];
-    const wrist = hand[0];
-    const middleMcp = hand[9];
-    if (!thumbTip || !indexTip || !wrist || !middleMcp) continue;
-    const scale = distance2d(wrist, middleMcp);
-    const pinched = scale > 1e-6 && distance2d(thumbTip, indexTip) / scale < 0.32;
-    const tx = (1 - thumbTip.x) * jarvisOverlay.width;
-    const ty = thumbTip.y * jarvisOverlay.height;
-    const ix = (1 - indexTip.x) * jarvisOverlay.width;
-    const iy = indexTip.y * jarvisOverlay.height;
-    ctx.strokeStyle = pinched ? "#38bdf8" : "rgba(85, 217, 245, 0.75)";
-    ctx.lineWidth = pinched ? 3 : 2;
+    if (!hand || hand.length < 21) continue;
+    const points = hand.map((point) => ({ x: (1 - point.x) * width, y: point.y * height }));
+    const scale = distance2d(hand[0], hand[9]);
+    const pinched = scale > 1e-6 && distance2d(hand[4], hand[8]) / scale < 0.32;
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.shadowColor = pinched ? "#7dd3fc" : "rgba(56, 189, 248, 0.75)";
+    ctx.shadowBlur = pinched ? 12 : 6;
+    ctx.strokeStyle = pinched ? "rgba(186, 230, 253, 0.95)" : "rgba(85, 217, 245, 0.72)";
+    ctx.lineWidth = pinched ? 3 : 2.2;
     ctx.beginPath();
-    ctx.moveTo(tx, ty);
-    ctx.lineTo(ix, iy);
-    ctx.stroke();
-    ctx.fillStyle = pinched ? "#bae6fd" : "#9beaff";
-    for (const [x, y] of [[tx, ty], [ix, iy]]) {
-      ctx.beginPath();
-      ctx.arc(x, y, pinched ? 6 : 4, 0, Math.PI * 2);
-      ctx.fill();
+    for (const [from, to] of JARVIS_HAND_CONNECTIONS) {
+      ctx.moveTo(points[from].x, points[from].y);
+      ctx.lineTo(points[to].x, points[to].y);
     }
+    ctx.stroke();
+
+    if (pinched) {
+      ctx.shadowBlur = 14;
+      ctx.strokeStyle = "#e0f2fe";
+      ctx.lineWidth = 3.4;
+      ctx.beginPath();
+      ctx.moveTo(points[4].x, points[4].y);
+      ctx.lineTo(points[8].x, points[8].y);
+      ctx.stroke();
+    }
+
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = pinched ? "#bae6fd" : "#9beaff";
+    points.forEach((point, index) => {
+      const fingertip = index === 4 || index === 8;
+      ctx.beginPath();
+      ctx.arc(point.x, point.y, fingertip ? (pinched ? 6 : 4.6) : 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
   }
 }
 
@@ -2189,6 +2238,7 @@ function closeJarvisPanel() {
   drawJarvisOverlay([]);
   if (jarvisPanel) jarvisPanel.hidden = true;
   jarvisStage?.classList.remove("gestures-open");
+  setJarvisCameraVisible(false, { announce: false });
   setJarvisSignalVisible(false);
   if (gesturesButton) {
     gesturesButton.disabled = false;
@@ -2205,6 +2255,7 @@ async function openJarvisPanel() {
   jarvisSession = session;
   jarvisPanel.hidden = false;
   jarvisStage?.classList.add("gestures-open");
+  setJarvisCameraVisible(false, { announce: false });
   setJarvisSignalVisible(true);
   updateJarvisSignal({ hands: 0, pinched: 0 });
   if (jarvisSignalText) jarvisSignalText.textContent = "PREPARANDO CÁMARA OCULTA";
@@ -2263,6 +2314,7 @@ async function openJarvisPanel() {
       lastVideoTime = jarvisVideo.currentTime;
       try {
         const result = landmarker.detectForVideo(jarvisVideo, performance.now());
+        syncJarvisCameraGeometry();
         drawJarvisOverlay(processor.update(result));
       } catch (error) {
         console.warn("No se pudo procesar un fotograma de gestos; se reintentará con el siguiente.", error);
@@ -2280,6 +2332,7 @@ async function openJarvisPanel() {
     try { session.landmarker?.close(); } catch {}
     session.landmarker = null;
     if (jarvisVideo) jarvisVideo.srcObject = null;
+    setJarvisCameraVisible(false, { announce: false });
     setJarvisSignalVisible(false);
     gesturesButton.disabled = false;
     if (session.phase === "camera") {
@@ -2299,6 +2352,9 @@ gesturesButton?.addEventListener("click", () => {
   else void openJarvisPanel();
 });
 jarvisCloseButton?.addEventListener("click", closeJarvisPanel);
+jarvisCameraToggle?.addEventListener("click", () => {
+  setJarvisCameraVisible(!jarvisCamera?.classList.contains("is-visible"));
+});
 jarvisResetButton?.addEventListener("click", () => {
   const orbApi = jarvisSession?.orbApi || jarvisCenterOrbApi;
   if (!orbApi) return;
@@ -2317,6 +2373,10 @@ document.addEventListener("keydown", (event) => {
   if (event.key.toLowerCase() === "g") {
     if (jarvisSession) closeJarvisPanel();
     else void openJarvisPanel();
+    return;
+  }
+  if (jarvisSession && event.key.toLowerCase() === "v") {
+    setJarvisCameraVisible(!jarvisCamera?.classList.contains("is-visible"));
     return;
   }
   const orbApi = jarvisSession?.orbApi || jarvisCenterOrbApi;

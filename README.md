@@ -36,7 +36,7 @@
 | **🤖 Jarvis Agente** | Agente local-first con herramientas seguras (`list_files`, `read_file`, `search_text`, `web_search`, `calculate`, `calculus`, `graph`, `maxima`, `search_memory`, `write_memory`). Sin shell, sin borrar, sin escritura en proyecto y sin leer secretos. |
 | **🎤 Voz** | En la CLI usa Piper/espeak-ng local; en la web usa Fish Audio si hay `FISH_API_KEY` y cae automáticamente a voz local si no está disponible. |
 | **👤 Perfil personal y de empresa** | Guardado en `.jarvis-profile.json` (0600) que se inyecta en el contexto del modelo. Incluye nombre, estudios, objetivos y, opcionalmente, empresa, sector, puesto y moneda. |
-| **✋ Gestos opcionales** | El botón **GESTOS** activa la cámara sin mostrar vista previa: el núcleo 3D azul gira con una pinza, hace zoom con dos y alterna audio/investigación con toques rápidos. Incluye un HUD que indica cuántas manos detecta. MediaPipe se carga desde CDN solo al activarlo. |
+| **✋ Gestos opcionales** | El botón **GESTOS** activa la cámara oculta por defecto; con **V** o el botón ◉ aparece una vista flotante con el esqueleto de tus manos. El núcleo 3D azul gira con una pinza, hace zoom con dos y alterna audio/investigación con toques rápidos. Incluye un HUD que indica cuántas manos detecta. MediaPipe se carga desde CDN solo al activarlo. |
 
 ## ⚡ Rendimiento
 
