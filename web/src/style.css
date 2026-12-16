@@ -2020,13 +2020,10 @@ body {
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3), 0 0 18px rgba(56, 189, 248, 0.22);
 }
 .jarvis-panel {
-  position: fixed;
-  top: 74px;
-  right: 16px;
-  z-index: 60;
-  width: min(360px, calc(100vw - 24px));
-  max-height: calc(100dvh - 92px);
-  overflow: auto;
+  position: relative;
+  z-index: 5;
+  width: min(520px, 100%);
+  margin-top: 14px;
   padding: 12px;
   border: 1px solid rgba(56, 189, 248, 0.42);
   border-radius: 16px;
@@ -2128,7 +2125,21 @@ body {
   line-height: 1.45;
 }
 .jarvis-help b { color: #7dd3fc; }
+/* Con Gestos abierto, el escenario hace sitio al panel debajo del diseño. */
+.stage:has(.jarvis-panel:not([hidden])) {
+  justify-content: flex-start;
+  overflow-y: auto;
+  padding-top: 44px;
+}
+.stage:has(.jarvis-panel:not([hidden])) .core { width: min(44%, 260px); }
+.stage:has(.jarvis-panel:not([hidden])) .hint { display: none; }
+.stage:has(.jarvis-panel:not([hidden])) .stage-brand p { display: none; }
+.stage:has(.jarvis-panel:not([hidden])) .controls { margin-top: 14px; }
+.stage:has(.jarvis-panel:not([hidden])) .jarvis-panel { padding: 10px 12px; }
+.stage:has(.jarvis-panel:not([hidden])) .jarvis-head { margin-bottom: 6px; }
+.stage:has(.jarvis-panel:not([hidden])) .jarvis-help { margin-top: 6px; font-size: 11px; line-height: 1.35; }
 @media (max-width: 700px) {
-  .jarvis-panel { top: auto; bottom: 10px; right: 10px; left: 10px; width: auto; }
+  .jarvis-panel { width: 100%; margin-top: 12px; }
   .jarvis-body { grid-template-columns: 1fr; }
+  .stage:has(.jarvis-panel:not([hidden])) .core { width: min(62vw, 260px); }
 }
